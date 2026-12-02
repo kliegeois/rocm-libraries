@@ -792,11 +792,10 @@ TEST_F(ExtraSptrsm, unsupported_formats)
 // written, and the pointers are placeholders: a write through them would fault.
 namespace
 {
-    // One stage of rocsparse_sptrsm for a 1 x 1 lower CSR matrix A, X with nrhs columns in
+    // Buffer size (buffer_size != nullptr) or compute stage of rocsparse_sptrsm for a 1 x 1 lower CSR matrix A, X with nrhs columns in
     // row order, and Y with nrhs columns in order_Y. X and Y have the given batch count with
     // a batch stride of nrhs.
-    rocsparse_status sptrsm_placeholder_stage(rocsparse_sptrsm_stage stage,
-                                              int64_t                nrhs,
+    rocsparse_status sptrsm_placeholder_stage(int64_t nrhs,
                                               rocsparse_order        order_Y,
                                               int64_t                batch,
                                               size_t*                buffer_size,
@@ -877,10 +876,10 @@ namespace
             }
             if(status == rocsparse_status_success)
             {
-                if(stage == rocsparse_sptrsm_stage_buffer_size)
+                if(buffer_size != nullptr)
                 {
                     status = rocsparse_sptrsm_buffer_size(
-                        handle, descr.d, A, X, Y, stage, buffer_size, nullptr);
+                        handle, descr.d, A, X, Y, rocsparse_sptrsm_stage_compute, buffer_size, nullptr);
                 }
                 else
                 {
@@ -889,7 +888,7 @@ namespace
                                               A,
                                               X,
                                               Y,
-                                              stage,
+                                              rocsparse_sptrsm_stage_compute,
                                               std::numeric_limits<size_t>::max(),
                                               temp_buffer,
                                               nullptr);
@@ -911,7 +910,7 @@ namespace
 TEST(csrsm_size_pre_checkin_sptrsm, RejectsOverflowingBatchedColumnMajorCopyOfY)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(sptrsm_placeholder_stage(rocsparse_sptrsm_stage_buffer_size,
+    EXPECT_EQ(sptrsm_placeholder_stage(
                                        static_cast<int64_t>(1) << 40,
                                        rocsparse_order_column,
                                        static_cast<int64_t>(1) << 21,
@@ -925,7 +924,7 @@ TEST(csrsm_size_pre_checkin_sptrsm, RejectsOverflowingBatchedColumnMajorCopyOfY)
 TEST(csrsm_size_pre_checkin_sptrsm, RejectsOverflowingRowMajorCopyOfY)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(sptrsm_placeholder_stage(rocsparse_sptrsm_stage_buffer_size,
+    EXPECT_EQ(sptrsm_placeholder_stage(
                                        static_cast<int64_t>(1) << 61,
                                        rocsparse_order_row,
                                        1,
@@ -938,14 +937,14 @@ TEST(csrsm_size_pre_checkin_sptrsm, RejectsOverflowingRowMajorCopyOfY)
 TEST(csrsm_size_pre_checkin_sptrsm, ComputeStageRejectsBeforeAnyWrite)
 {
     void* placeholder_temp = reinterpret_cast<void*>(0x10);
-    EXPECT_EQ(sptrsm_placeholder_stage(rocsparse_sptrsm_stage_compute,
+    EXPECT_EQ(sptrsm_placeholder_stage(
                                        static_cast<int64_t>(1) << 40,
                                        rocsparse_order_column,
                                        static_cast<int64_t>(1) << 21,
                                        nullptr,
                                        placeholder_temp),
               rocsparse_status_invalid_size);
-    EXPECT_EQ(sptrsm_placeholder_stage(rocsparse_sptrsm_stage_compute,
+    EXPECT_EQ(sptrsm_placeholder_stage(
                                        static_cast<int64_t>(1) << 61,
                                        rocsparse_order_row,
                                        1,
