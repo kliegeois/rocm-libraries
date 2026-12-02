@@ -37,6 +37,7 @@
 // grid sizing helpers live in csrsm_device.h so clients/unittests can launch the
 // kernel with a deliberately undersized grid.
 #include "csrsm_device.h"
+#include "csrsm_sizes.hpp"
 
 namespace rocsparse
 {
@@ -97,18 +98,35 @@ namespace rocsparse
                 "right hand sides.");
         }
 
-        const int narrays = (nrhs - 1) / blockdim + 1;
+        // The grid and the workspace are sized in 64 bits. A size that does not fit
+        // is rejected before the launch or any write, rather than wrapping.
+        int64_t num_blocks{};
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_num_blocks_checked(m, nrhs, blockdim, num_blocks));
 
-        // done array
+        // done array: m * narrays ints, exact size for the memset and aligned for the layout
+        int64_t done_count{};
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_done_array_count(m, nrhs, blockdim, 1, done_count));
+        size_t done_nbytes{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_bytes(done_count, sizeof(int), done_nbytes));
+        size_t done_aligned_nbytes{};
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_aligned_bytes(done_count, sizeof(int), done_aligned_nbytes));
         int* done_array = reinterpret_cast<int*>(ptr);
-        ptr += ((sizeof(int) * m * narrays - 1) / 256 + 1) * 256;
+        ptr += done_aligned_nbytes;
 
         // Temporary array to store transpose of B
         T* Bt = B;
         if((trans_B == rocsparse_operation_none && order_B == rocsparse_order_column))
         {
+            int64_t Bt_count{};
+            RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(m, nrhs, Bt_count));
+            size_t Bt_aligned_nbytes{};
+            RETURN_IF_ROCSPARSE_ERROR(
+                rocsparse::csrsm_aligned_bytes(Bt_count, sizeof(T), Bt_aligned_nbytes));
             Bt = reinterpret_cast<T*>(ptr);
-            ptr += ((sizeof(T) * m * nrhs - 1) / 256 + 1) * 256;
+            ptr += Bt_aligned_nbytes;
         }
 
         // Temporary array to store transpose of A (or conjugated values for force_conj)
@@ -120,8 +138,7 @@ namespace rocsparse
         }
 
         // Initialize buffers
-        RETURN_IF_HIP_ERROR(
-            rocsparse_hipMemsetAsync(done_array, 0, sizeof(int) * m * narrays, stream));
+        RETURN_IF_HIP_ERROR(rocsparse_hipMemsetAsync(done_array, 0, done_nbytes, stream));
 
         const rocsparse::trm_info_t* trm_info = csrsm_info->get(trans_A, descr->fill_mode);
 

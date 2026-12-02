@@ -32,6 +32,7 @@
 #include "rocsparse_handle.hpp"
 #include "rocsparse_utility.hpp"
 
+#include "../csrsm_sizes.hpp"
 #include "rocsparse_coosm.hpp"
 #include "rocsparse_cscsm.hpp"
 #include "rocsparse_csrsm.hpp"
@@ -98,6 +99,15 @@ bool rocsparse::enum_utils::is_invalid(rocsparse_spsm_stage value_)
 
 namespace rocsparse
 {
+    // Bytes of the column-major copy of B, with int64 and size_t overflow checked.
+    static inline rocsparse_status spsm_b_copy_bytes(rocsparse_const_dnmat_descr matB,
+                                                     size_t&                     nbytes)
+    {
+        int64_t count{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(matB->rows, matB->cols, count));
+        return rocsparse::csrsm_aligned_bytes(
+            count, rocsparse::datatype_sizeof(matB->data_type), nbytes);
+    }
 
     rocsparse_status spsm(rocsparse_handle            handle,
                           rocsparse_operation         trans_A,
@@ -192,8 +202,9 @@ namespace rocsparse
 
             if(is_C_column_order)
             {
-                *buffer_size += rocsparse::align_size(rocsparse::datatype_sizeof(matB->data_type)
-                                                      * matB->rows * matB->cols);
+                size_t b_copy_nbytes{};
+                RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
             }
             return rocsparse_status_success;
         }
@@ -203,9 +214,9 @@ namespace rocsparse
             void* csrsm_buffer = temp_buffer;
             if(is_C_column_order)
             {
-                csrsm_buffer = reinterpret_cast<char*>(temp_buffer)
-                               + rocsparse::align_size(rocsparse::datatype_sizeof(matB->data_type)
-                                                       * matB->rows * matB->cols);
+                size_t b_copy_nbytes{};
+                RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                csrsm_buffer = reinterpret_cast<char*>(temp_buffer) + b_copy_nbytes;
             }
 
             const auto nrhs = matC->cols;
@@ -331,8 +342,8 @@ namespace rocsparse
             size_t           matsm_buffer_size_in_bytes = std::numeric_limits<size_t>::max();
             if(is_C_column_order)
             {
-                const size_t nbytes = rocsparse::align_size(
-                    rocsparse::datatype_sizeof(matB->data_type) * matB->rows * matB->cols);
+                size_t nbytes{};
+                RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, nbytes));
                 matsm_buffer = reinterpret_cast<char*>(temp_buffer) + nbytes;
                 matsm_buffer_size_in_bytes -= nbytes;
             }

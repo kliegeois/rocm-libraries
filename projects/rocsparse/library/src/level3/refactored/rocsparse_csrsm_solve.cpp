@@ -33,6 +33,7 @@
 #include "../../level1/rocsparse_gthr.hpp"
 #include "../../level2/rocsparse_csrsv.hpp"
 #include "../csrsm_device.h"
+#include "../csrsm_sizes.hpp"
 
 #include "internal/level3/rocsparse_csrsm.h"
 #include "rocsparse_csrsm.hpp"
@@ -517,24 +518,41 @@ rocsparse_status rocsparse::csrsm_compute(rocsparse_handle            handle,
             "right hand sides.");
     }
 
-    const int64_t narrays = (nrhs - 1) / blockdim + 1;
+    // The grid is ceil(nrhs / blockdim) * M blocks. Reject a count that does not fit
+    // in 64 bits before the launch clamps it, since a wrapped count would launch
+    // the wrong grid. Every size below is formed with the checked helpers for the
+    // same reason.
+    int64_t num_blocks{};
+    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_num_blocks_checked(M, nrhs, blockdim, num_blocks));
+
     //
     // Buffer
     // header: 256
     // done_array: sizeof(int32_t) * M * narrays * B->batch_count
     //
-    size_t nbytes = 256 + rocsparse::align_size(sizeof(int32_t) * M * narrays * B->batch_count);
+    int64_t done_count{};
+    RETURN_IF_ROCSPARSE_ERROR(
+        rocsparse::csrsm_done_array_count(M, nrhs, blockdim, B->batch_count, done_count));
+
+    size_t nbytes = 256;
+    RETURN_IF_ROCSPARSE_ERROR(
+        rocsparse::csrsm_add_aligned_bytes(nbytes, done_count, sizeof(int32_t)));
 
     if(case_transpose_A)
     {
-        nbytes += rocsparse::align_size(rocsparse::datatype_sizeof(A->data_type) * A->nnz
-                                        * A_batch_count);
+        int64_t At_count{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(A->nnz, A_batch_count, At_count));
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_aligned_bytes(
+            nbytes, At_count, rocsparse::datatype_sizeof(A->data_type)));
     }
 
     if(case_transform_B)
     {
-        nbytes += rocsparse::align_size(rocsparse::datatype_sizeof(B->data_type) * (A->rows * nrhs)
-                                        * B->batch_count);
+        int64_t Bt_count{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(A->rows, nrhs, Bt_count));
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(Bt_count, B->batch_count, Bt_count));
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_aligned_bytes(
+            nbytes, Bt_count, rocsparse::datatype_sizeof(B->data_type)));
     }
     RETURN_IF_ROCSPARSE_ERROR((nbytes <= buffer_size_in_bytes) ? rocsparse_status_success
                                                                : rocsparse_status_invalid_size);
@@ -550,9 +568,12 @@ rocsparse_status rocsparse::csrsm_compute(rocsparse_handle            handle,
     // Because of this, we might need a larger done_array compared
     // to csrsv.
 
-    const size_t  done_array_nbytes = sizeof(int32_t) * M * narrays * B->batch_count;
-    int32_t*      done_array        = reinterpret_cast<int32_t*>(buf);
-    const int64_t done_array_stride = M * narrays;
+    size_t done_array_nbytes{};
+    RETURN_IF_ROCSPARSE_ERROR(
+        rocsparse::csrsm_bytes(done_count, sizeof(int32_t), done_array_nbytes));
+    int32_t* done_array = reinterpret_cast<int32_t*>(buf);
+    // One done_array row per block of the grid: M * narrays, the checked num_blocks.
+    const int64_t done_array_stride = num_blocks;
     RETURN_IF_HIP_ERROR(rocsparse_hipMemsetAsync(done_array, 0, done_array_nbytes, handle->stream));
     buf += rocsparse::align_size(done_array_nbytes);
 

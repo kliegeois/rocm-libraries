@@ -23,6 +23,7 @@
 
 #include <sstream>
 
+#include "csrsm_sizes.hpp"
 #include "rocsparse.h"
 #include "rocsparse_common.h"
 #include "rocsparse_common.hpp"
@@ -290,6 +291,16 @@ namespace rocsparse
         return rocsparse_status_success;
     }
 
+    // Bytes of the optional column-major copy of B, with int64 and size_t overflow checked.
+    static inline rocsparse_status spsm_b_copy_bytes(rocsparse_const_dnmat_descr matB,
+                                                     size_t&                     nbytes)
+    {
+        int64_t count{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(matB->rows, matB->cols, count));
+        return rocsparse::csrsm_aligned_bytes(
+            count, rocsparse::datatype_sizeof(matB->data_type), nbytes);
+    }
+
     static rocsparse_status spsm_solve_T_NT(rocsparse_handle            handle,
                                             rocsparse_operation         trans_A,
                                             rocsparse_operation         trans_B,
@@ -308,8 +319,9 @@ namespace rocsparse
         // 1) B col order + transposed and C col order
         // 2) B row order + non-transposed and C col order
         void* spsm_buffer  = temp_buffer;
-        void* csrsm_buffer = ((char*)temp_buffer)
-                             + ((sizeof_datatype * matB->rows * matB->cols - 1) / 256 + 1) * 256;
+        size_t b_copy_nbytes{};
+        RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+        void* csrsm_buffer = ((char*)temp_buffer) + b_copy_nbytes;
 
         if(matB->rows > 0 && matB->cols > 0)
         {
@@ -641,11 +653,9 @@ namespace rocsparse
         // 1) B row order + transposed and C col order
         // 2) B col order + non-transposed and C col order
         void* spsm_buffer = temp_buffer;
-        void* csrsm_buffer
-            = ((char*)temp_buffer)
-              + ((rocsparse::datatype_sizeof(matB->data_type) * matB->rows * matB->cols - 1) / 256
-                 + 1)
-                    * 256;
+        size_t b_copy_nbytes{};
+        RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+        void* csrsm_buffer = ((char*)temp_buffer) + b_copy_nbytes;
 
         if(matB->rows > 0 && matB->cols > 0)
         {
@@ -859,12 +869,10 @@ namespace rocsparse
                 if(spsm_case == rocsparse::spsm_case::NT_NT
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
-                    *buffer_size
-                        += ((rocsparse::datatype_sizeof(matB->data_type) * matB->rows * matB->cols
-                             - 1)
-                                / 256
-                            + 1)
-                           * 256;
+                    size_t b_copy_nbytes{};
+                    RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
                 }
                 return rocsparse_status_success;
             }
@@ -894,12 +902,10 @@ namespace rocsparse
                 if(spsm_case == rocsparse::spsm_case::NT_NT
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
-                    *buffer_size
-                        += ((rocsparse::datatype_sizeof(matB->data_type) * matB->rows * matB->cols
-                             - 1)
-                                / 256
-                            + 1)
-                           * 256;
+                    size_t b_copy_nbytes{};
+                    RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
                 }
                 return rocsparse_status_success;
             }
@@ -938,12 +944,10 @@ namespace rocsparse
                 if(spsm_case == rocsparse::spsm_case::NT_NT
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
-                    *buffer_size
-                        += ((rocsparse::datatype_sizeof(matB->data_type) * matB->rows * matB->cols
-                             - 1)
-                                / 256
-                            + 1)
-                           * 256;
+                    size_t b_copy_nbytes{};
+                    RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
                 }
                 return rocsparse_status_success;
             }
@@ -964,12 +968,9 @@ namespace rocsparse
             void* csrsm_buffer = temp_buffer;
             if(spsm_case == rocsparse::spsm_case::NT_NT || spsm_case == rocsparse::spsm_case::T_NT)
             {
-                csrsm_buffer
-                    = reinterpret_cast<char*>(temp_buffer)
-                      + ((rocsparse::datatype_sizeof(matB->data_type) * matB->rows * matB->cols - 1)
-                             / 256
-                         + 1)
-                            * 256;
+                size_t b_copy_nbytes{};
+                RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                csrsm_buffer = reinterpret_cast<char*>(temp_buffer) + b_copy_nbytes;
             }
 
             switch(matA->format)

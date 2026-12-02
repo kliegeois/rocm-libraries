@@ -1,6 +1,6 @@
 /*! \file */
 /* ************************************************************************
- * Copyright (C) 2025 Advanced Micro Devices, Inc. All rights Reserved.
+ * Copyright (C) 2025-2026 Advanced Micro Devices, Inc. All rights Reserved.
  *
  * Permission is hereby granted, free of charge, to any person obtaining a copy
  * of this software and associated documentation files (the "Software"), to deal
@@ -24,6 +24,7 @@
 
 #include "../level2/rocsparse_csrsv.hpp"
 #include "../level2/rocsparse_csrsv_deprecated_template.hpp"
+#include "csrsm_sizes.hpp"
 #include "internal/level3/rocsparse_csrsm.h"
 #include "rocsparse_csrsm.hpp"
 
@@ -225,7 +226,7 @@ rocsparse_status rocsparse::csrsm_buffer_size_core(rocsparse_handle          han
         //
         RETURN_IF_ROCSPARSE_ERROR((rocsparse::csrsv_buffer_size_template<I, J, T>(
             handle, trans_A, m, nnz, descr, csr_val, csr_row_ptr, csr_col_ind, info, buffer_size)));
-        *buffer_size += ((sizeof(T) * m - 1) / 256 + 1) * 256;
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_aligned_bytes(*buffer_size, m, sizeof(T)));
         return rocsparse_status_success;
     }
 
@@ -244,16 +245,18 @@ rocsparse_status rocsparse::csrsm_buffer_size_core(rocsparse_handle          han
     }
 
     blockdim <<= 1;
-    const int narrays = (nrhs - 1) / blockdim + 1;
 
-    // int done_array
-    *buffer_size += ((sizeof(int) * m * narrays - 1) / 256 + 1) * 256;
+    // int done_array: m * narrays ints, with narrays held in 64 bits.
+    int64_t done_count{};
+    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_done_array_count(m, nrhs, blockdim, 1, done_count));
+    RETURN_IF_ROCSPARSE_ERROR(
+        rocsparse::csrsm_add_aligned_bytes(*buffer_size, done_count, sizeof(int)));
 
     // workspace
-    *buffer_size += ((sizeof(J) * m - 1) / 256 + 1) * 256;
+    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_aligned_bytes(*buffer_size, m, sizeof(J)));
 
     // int workspace2
-    *buffer_size += ((sizeof(int) * m - 1) / 256 + 1) * 256;
+    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_aligned_bytes(*buffer_size, m, sizeof(int)));
 
     uint32_t startbit = 0;
     uint32_t endbit   = rocsparse::clz(m);
@@ -263,12 +266,15 @@ rocsparse_status rocsparse::csrsm_buffer_size_core(rocsparse_handle          han
         handle, m, startbit, endbit, &rocprim_size)));
 
     // rocprim buffer
-    *buffer_size += rocprim_size;
+    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size, rocprim_size));
 
     // Additional buffer to store transpose of B, if trans_B == rocsparse_operation_none
     if(trans_B == rocsparse_operation_none && order_B == rocsparse_order_column)
     {
-        *buffer_size += ((sizeof(T) * m * nrhs - 1) / 256 + 1) * 256;
+        int64_t Bt_count{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(m, nrhs, Bt_count));
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_add_aligned_bytes(*buffer_size, Bt_count, sizeof(T)));
     }
 
     // Additional buffer to store transpose A, if transA != rocsparse_operation_none
@@ -282,10 +288,12 @@ rocsparse_status rocsparse::csrsm_buffer_size_core(rocsparse_handle          han
             handle, nnz, startbit, endbit, &transpose_size)));
 
         // rocPRIM does not support in-place sorting, so we need an additional buffer
-        transpose_size += ((sizeof(J) * nnz - 1) / 256 + 1) * 256;
-        transpose_size += ((rocsparse::max(sizeof(I), sizeof(T)) * nnz - 1) / 256 + 1) * 256;
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_add_aligned_bytes(transpose_size, nnz, sizeof(J)));
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_aligned_bytes(
+            transpose_size, nnz, rocsparse::max(sizeof(I), sizeof(T))));
 
-        *buffer_size += transpose_size;
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size, transpose_size));
     }
 
     return rocsparse_status_success;
