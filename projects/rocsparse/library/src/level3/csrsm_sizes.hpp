@@ -114,11 +114,8 @@ namespace rocsparse
     // bytes = 256-aligned storage of a dense rows x cols matrix, or of batch_count
     // such matrices, with elem_size bytes per element. Use batch_count = 1 for a
     // single matrix.
-    inline rocsparse_status csrsm_dense_bytes(int64_t rows,
-                                              int64_t cols,
-                                              int64_t batch_count,
-                                              size_t  elem_size,
-                                              size_t& bytes)
+    inline rocsparse_status csrsm_dense_bytes(
+        int64_t rows, int64_t cols, int64_t batch_count, size_t elem_size, size_t& bytes)
     {
         int64_t count{};
         int64_t total{};

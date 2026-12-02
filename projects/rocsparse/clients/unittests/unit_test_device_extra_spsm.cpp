@@ -571,8 +571,8 @@ namespace csrsm_size_pre_checkin_helper
     constexpr int64_t max_nrhs = std::numeric_limits<int64_t>::max();
 }
 
-using csrsm_size_pre_checkin_helper::spsm_buffer_size_i64;
 using csrsm_size_pre_checkin_helper::max_nrhs;
+using csrsm_size_pre_checkin_helper::spsm_buffer_size_i64;
 
 // Ticket example: ceil(INT64_MAX / 1024) * 4194303 is not representable in int64_t,
 // and the done_array byte count overflows as well.

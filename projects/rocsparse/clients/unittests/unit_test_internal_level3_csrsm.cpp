@@ -643,9 +643,9 @@ TEST(internal_level3_csrsm, checked_helpers_leave_output_unchanged_on_failure)
 
     // 512 * 2^53 panels-by-rows * 2 batches = 2^64 ints does not fit in int64_t.
     int64_t count = 7;
-    EXPECT_EQ(rocsparse::csrsm_done_array_count(
-                  512, std::numeric_limits<int64_t>::max(), 1024, 2, count),
-              rocsparse_status_invalid_size);
+    EXPECT_EQ(
+        rocsparse::csrsm_done_array_count(512, std::numeric_limits<int64_t>::max(), 1024, 2, count),
+        rocsparse_status_invalid_size);
     EXPECT_EQ(count, int64_t{7});
 }
 
@@ -665,7 +665,6 @@ TEST(internal_level3_csrsm, checked_helpers_agree_with_the_unchecked_formulas)
 
     // done_array: m * narrays * batch_count with narrays = ceil(65 / 64) = 2.
     int64_t count = 0;
-    EXPECT_EQ(rocsparse::csrsm_done_array_count(10, 65, 64, 3, count),
-              rocsparse_status_success);
+    EXPECT_EQ(rocsparse::csrsm_done_array_count(10, 65, 64, 3, count), rocsparse_status_success);
     EXPECT_EQ(count, int64_t{10} * 2 * 3);
 }

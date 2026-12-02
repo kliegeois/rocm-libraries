@@ -193,7 +193,12 @@ namespace rocsparse
             if(is_C_column_order)
             {
                 size_t b_copy_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(
+                    rocsparse::csrsm_dense_bytes(matB->rows,
+                                                 matB->cols,
+                                                 1,
+                                                 rocsparse::datatype_sizeof(matB->data_type),
+                                                 b_copy_nbytes));
                 RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
             }
             return rocsparse_status_success;
@@ -205,7 +210,12 @@ namespace rocsparse
             if(is_C_column_order)
             {
                 size_t b_copy_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(
+                    rocsparse::csrsm_dense_bytes(matB->rows,
+                                                 matB->cols,
+                                                 1,
+                                                 rocsparse::datatype_sizeof(matB->data_type),
+                                                 b_copy_nbytes));
                 csrsm_buffer = reinterpret_cast<char*>(temp_buffer) + b_copy_nbytes;
             }
 
@@ -348,7 +358,12 @@ namespace rocsparse
             if(is_C_column_order)
             {
                 size_t nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(
+                    rocsparse::csrsm_dense_bytes(matB->rows,
+                                                 matB->cols,
+                                                 1,
+                                                 rocsparse::datatype_sizeof(matB->data_type),
+                                                 nbytes));
                 matsm_buffer = reinterpret_cast<char*>(temp_buffer) + nbytes;
                 matsm_buffer_size_in_bytes -= nbytes;
             }

@@ -310,7 +310,8 @@ namespace rocsparse
         // 2) B row order + non-transposed and C col order
         void* spsm_buffer  = temp_buffer;
         size_t b_copy_nbytes{};
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(
+            matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
         void* csrsm_buffer = ((char*)temp_buffer) + b_copy_nbytes;
 
         if(matB->rows > 0 && matB->cols > 0)
@@ -644,7 +645,8 @@ namespace rocsparse
         // 2) B col order + non-transposed and C col order
         void* spsm_buffer = temp_buffer;
         size_t b_copy_nbytes{};
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(
+            matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
         void* csrsm_buffer = ((char*)temp_buffer) + b_copy_nbytes;
 
         if(matB->rows > 0 && matB->cols > 0)
@@ -860,7 +862,12 @@ namespace rocsparse
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
                     size_t b_copy_nbytes{};
-                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_dense_bytes(matB->rows,
+                                                     matB->cols,
+                                                     1,
+                                                     rocsparse::datatype_sizeof(matB->data_type),
+                                                     b_copy_nbytes));
                     RETURN_IF_ROCSPARSE_ERROR(
                         rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
                 }
@@ -893,7 +900,12 @@ namespace rocsparse
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
                     size_t b_copy_nbytes{};
-                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_dense_bytes(matB->rows,
+                                                     matB->cols,
+                                                     1,
+                                                     rocsparse::datatype_sizeof(matB->data_type),
+                                                     b_copy_nbytes));
                     RETURN_IF_ROCSPARSE_ERROR(
                         rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
                 }
@@ -935,7 +947,12 @@ namespace rocsparse
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
                     size_t b_copy_nbytes{};
-                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_dense_bytes(matB->rows,
+                                                     matB->cols,
+                                                     1,
+                                                     rocsparse::datatype_sizeof(matB->data_type),
+                                                     b_copy_nbytes));
                     RETURN_IF_ROCSPARSE_ERROR(
                         rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
                 }
@@ -959,7 +976,12 @@ namespace rocsparse
             if(spsm_case == rocsparse::spsm_case::NT_NT || spsm_case == rocsparse::spsm_case::T_NT)
             {
                 size_t b_copy_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(
+                    rocsparse::csrsm_dense_bytes(matB->rows,
+                                                 matB->cols,
+                                                 1,
+                                                 rocsparse::datatype_sizeof(matB->data_type),
+                                                 b_copy_nbytes));
                 csrsm_buffer = reinterpret_cast<char*>(temp_buffer) + b_copy_nbytes;
             }
 

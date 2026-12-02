@@ -459,8 +459,9 @@ rocsparse_status rocsparse::csrsm_compute(rocsparse_handle            handle,
         size_t y_nbytes{};
         RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(
             M, 1, B->batch_count, rocsparse::datatype_sizeof(B->data_type), y_nbytes));
-        RETURN_IF_ROCSPARSE_ERROR((y_nbytes <= buffer_size_in_bytes) ? rocsparse_status_success
-                                                                     : rocsparse_status_invalid_size);
+        RETURN_IF_ROCSPARSE_ERROR((y_nbytes <= buffer_size_in_bytes)
+                                      ? rocsparse_status_success
+                                      : rocsparse_status_invalid_size);
 
         if(op_B == rocsparse_operation_conjugate_transpose)
         {
