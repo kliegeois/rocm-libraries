@@ -49,7 +49,7 @@ namespace rocsparse
     //
 
     template <typename T>
-    inline bool checked_mul(T a, T b, T& out)
+    inline bool csrsm_checked_mul(T a, T b, T& out)
     {
         T product{};
         if(__builtin_mul_overflow(a, b, &product))
@@ -61,7 +61,7 @@ namespace rocsparse
     }
 
     template <typename T>
-    inline bool checked_add(T a, T b, T& out)
+    inline bool csrsm_checked_add(T a, T b, T& out)
     {
         T sum{};
         if(__builtin_add_overflow(a, b, &sum))
@@ -76,7 +76,7 @@ namespace rocsparse
     inline rocsparse_status csrsm_mul(int64_t a, int64_t b, int64_t& out)
     {
         int64_t product{};
-        if(a < 0 || b < 0 || !checked_mul(a, b, product))
+        if(a < 0 || b < 0 || !csrsm_checked_mul(a, b, product))
         {
             return rocsparse_status_invalid_size;
         }
@@ -88,7 +88,7 @@ namespace rocsparse
     inline rocsparse_status csrsm_bytes(int64_t count, size_t elem_size, size_t& bytes)
     {
         size_t product{};
-        if(count < 0 || !checked_mul(static_cast<size_t>(count), elem_size, product))
+        if(count < 0 || !csrsm_checked_mul(static_cast<size_t>(count), elem_size, product))
         {
             return rocsparse_status_invalid_size;
         }
@@ -103,7 +103,7 @@ namespace rocsparse
         size_t product{};
         size_t rounded{};
         if(csrsm_bytes(count, elem_size, product) != rocsparse_status_success
-           || !checked_add(product, static_cast<size_t>(255), rounded))
+           || !csrsm_checked_add(product, static_cast<size_t>(255), rounded))
         {
             return rocsparse_status_invalid_size;
         }
@@ -131,7 +131,7 @@ namespace rocsparse
     inline rocsparse_status csrsm_add_bytes(size_t& total, size_t bytes)
     {
         size_t sum{};
-        if(!checked_add(total, bytes, sum))
+        if(!csrsm_checked_add(total, bytes, sum))
         {
             return rocsparse_status_invalid_size;
         }
@@ -145,7 +145,7 @@ namespace rocsparse
         size_t bytes{};
         size_t sum{};
         if(csrsm_aligned_bytes(count, elem_size, bytes) != rocsparse_status_success
-           || !checked_add(total, bytes, sum))
+           || !csrsm_checked_add(total, bytes, sum))
         {
             return rocsparse_status_invalid_size;
         }
@@ -166,7 +166,7 @@ namespace rocsparse
         }
         const int64_t narrays = (nrhs - 1) / blockdim + 1;
         int64_t       product{};
-        if(!checked_mul(narrays, m, product))
+        if(!csrsm_checked_mul(narrays, m, product))
         {
             return rocsparse_status_invalid_size;
         }
@@ -182,8 +182,8 @@ namespace rocsparse
         const int64_t narrays = (nrhs - 1) / blockdim + 1;
         int64_t       per_batch{};
         int64_t       total{};
-        if(m < 0 || batch_count < 0 || !checked_mul(m, narrays, per_batch)
-           || !checked_mul(per_batch, batch_count, total))
+        if(m < 0 || batch_count < 0 || !csrsm_checked_mul(m, narrays, per_batch)
+           || !csrsm_checked_mul(per_batch, batch_count, total))
         {
             return rocsparse_status_invalid_size;
         }

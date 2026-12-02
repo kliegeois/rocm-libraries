@@ -123,7 +123,9 @@ rocsparse_status rocsparse_csrsm_zero_pivot(rocsparse_handle   handle,
 *
 *  \retval     rocsparse_status_success the operation completed successfully.
 *  \retval     rocsparse_status_invalid_handle the library context was not initialized.
-*  \retval     rocsparse_status_invalid_size \p m, \p nrhs, or \p nnz is invalid.
+*  \retval     rocsparse_status_invalid_size \p m, \p nrhs, or \p nnz is invalid, or a grid or
+*               workspace size derived from them is not representable in 64 bits, or the solve
+*               grid exceeds the device grid.x limit. The check happens before any write.
 *  \retval     rocsparse_status_invalid_pointer \p alpha, \p descr, \p csr_val,
 *              \p csr_row_ptr, \p csr_col_ind, \p B, \p info, or \p buffer_size pointer
 *              is invalid.
@@ -272,7 +274,9 @@ rocsparse_status rocsparse_zcsrsm_buffer_size(rocsparse_handle                ha
 *
 *  \retval     rocsparse_status_success the operation completed successfully.
 *  \retval     rocsparse_status_invalid_handle the library context was not initialized.
-*  \retval     rocsparse_status_invalid_size \p m, \p nrhs, or \p nnz is invalid.
+*  \retval     rocsparse_status_invalid_size \p m, \p nrhs, or \p nnz is invalid, or a grid or
+*               workspace size derived from them is not representable in 64 bits, or the solve
+*               grid exceeds the device grid.x limit. The check happens before any write.
 *  \retval     rocsparse_status_invalid_pointer \p alpha, \p descr, \p csr_val,
 *              \p csr_row_ptr, \p csr_col_ind, \p B, \p info, or \p temp_buffer pointer
 *              is invalid.
@@ -562,7 +566,9 @@ rocsparse_status rocsparse_csrsm_clear(rocsparse_handle handle, rocsparse_mat_in
 *
 *  \retval     rocsparse_status_success the operation completed successfully.
 *  \retval     rocsparse_status_invalid_handle the library context was not initialized.
-*  \retval     rocsparse_status_invalid_size \p m, \p nrhs, or \p nnz is invalid.
+*  \retval     rocsparse_status_invalid_size \p m, \p nrhs, or \p nnz is invalid, or a grid or
+*               workspace size derived from them is not representable in 64 bits, or the solve
+*               grid exceeds the device grid.x limit. The check happens before any write.
 *  \retval     rocsparse_status_invalid_pointer \p alpha, \p descr, \p csr_val,
 *              \p csr_row_ptr, \p csr_col_ind, \p B, \p info, or \p temp_buffer pointer
 *              is invalid.

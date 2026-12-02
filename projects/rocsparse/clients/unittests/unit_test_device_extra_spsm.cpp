@@ -491,18 +491,26 @@ TEST_F(ExtraSpsm, argument_errors_and_unsupported_formats)
 //
 // ROCM-34443: the generic csrsm/spsm sizes are products of 64-bit extents. A size
 // that is not representable must be rejected with rocsparse_status_invalid_size,
-// not wrapped into a small grid or a small workspace.
+// not wrapped into a small grid or a small workspace, and the compute stage must
+// reject it before it writes to B, C, or the temporary buffer.
 //
-// The buffer-size stage only computes sizes and never reads the matrix arrays, so
-// placeholder pointers are enough and no matrix or vector memory is allocated.
+// The buffer-size and compute stages only compute sizes on the rejected paths, so
+// placeholder pointers are enough and no matrix or vector memory is allocated. A
+// compute stage that wrote through a placeholder would fault, so these tests also
+// check that the rejection comes before any write.
 //
 namespace csrsm_size_pre_checkin_helper
 {
-    // Buffer size of rocsparse_spsm for an m x m lower CSR matrix with 64-bit row
-    // pointer and column index types and a right hand side of nrhs columns stored
-    // in the given order (B and C share the order).
-    rocsparse_status
-        spsm_buffer_size_i64(int64_t m, int64_t nrhs, rocsparse_order order, size_t& buffer_size)
+    // Runs one stage of rocsparse_spsm for an m x m lower CSR matrix with 64-bit row
+    // pointer and column index types and a right hand side of nrhs columns stored in
+    // the given order (B and C share the order). The buffer-size stage writes the size
+    // to buffer_size; the compute stage takes temp_buffer instead.
+    rocsparse_status spsm_stage_i64(rocsparse_spsm_stage stage,
+                                    int64_t              m,
+                                    int64_t              nrhs,
+                                    rocsparse_order      order,
+                                    size_t*              buffer_size,
+                                    void*                temp_buffer)
     {
         rocsparse_handle handle = nullptr;
         rocsparse_status status = rocsparse_create_handle(&handle);
@@ -556,9 +564,9 @@ namespace csrsm_size_pre_checkin_helper
                                     C,
                                     rocsparse_datatype_f64_r,
                                     rocsparse_spsm_alg_default,
-                                    rocsparse_spsm_stage_buffer_size,
-                                    &buffer_size,
-                                    nullptr);
+                                    stage,
+                                    buffer_size,
+                                    temp_buffer);
         }
 
         rocsparse_destroy_dnmat_descr(C);
@@ -571,15 +579,17 @@ namespace csrsm_size_pre_checkin_helper
     constexpr int64_t max_nrhs = std::numeric_limits<int64_t>::max();
 }
 
-using csrsm_size_pre_checkin_helper::max_nrhs;
-using csrsm_size_pre_checkin_helper::spsm_buffer_size_i64;
-
 // Ticket example: ceil(INT64_MAX / 1024) * 4194303 is not representable in int64_t,
 // and the done_array byte count overflows as well.
 TEST(csrsm_size_pre_checkin, RejectsNonRepresentableGridAndWorkspace)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(spsm_buffer_size_i64(4194303, max_nrhs, rocsparse_order_row, buffer_size),
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_buffer_size,
+                                                            4194303,
+                                                            csrsm_size_pre_checkin_helper::max_nrhs,
+                                                            rocsparse_order_row,
+                                                            &buffer_size,
+                                                            nullptr),
               rocsparse_status_invalid_size);
 }
 
@@ -589,7 +599,12 @@ TEST(csrsm_size_pre_checkin, RejectsNonRepresentableGridAndWorkspace)
 TEST(csrsm_size_pre_checkin, AcceptsLargestRepresentableWorkspace)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(spsm_buffer_size_i64(511, max_nrhs, rocsparse_order_row, buffer_size),
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_buffer_size,
+                                                            511,
+                                                            csrsm_size_pre_checkin_helper::max_nrhs,
+                                                            rocsparse_order_row,
+                                                            &buffer_size,
+                                                            nullptr),
               rocsparse_status_success);
     EXPECT_GE(buffer_size, static_cast<size_t>(511) << 55);
 }
@@ -598,7 +613,12 @@ TEST(csrsm_size_pre_checkin, AcceptsLargestRepresentableWorkspace)
 TEST(csrsm_size_pre_checkin, RejectsOneRowBeyondRepresentableWorkspace)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(spsm_buffer_size_i64(512, max_nrhs, rocsparse_order_row, buffer_size),
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_buffer_size,
+                                                            512,
+                                                            csrsm_size_pre_checkin_helper::max_nrhs,
+                                                            rocsparse_order_row,
+                                                            &buffer_size,
+                                                            nullptr),
               rocsparse_status_invalid_size);
 }
 
@@ -608,9 +628,13 @@ TEST(csrsm_size_pre_checkin, RejectsOneRowBeyondRepresentableWorkspace)
 TEST(csrsm_size_pre_checkin, RejectsOverflowingColumnMajorCopyOfB)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(
-        spsm_buffer_size_i64(1, static_cast<int64_t>(1) << 61, rocsparse_order_column, buffer_size),
-        rocsparse_status_invalid_size);
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_buffer_size,
+                                                            1,
+                                                            static_cast<int64_t>(1) << 61,
+                                                            rocsparse_order_column,
+                                                            &buffer_size,
+                                                            nullptr),
+              rocsparse_status_invalid_size);
 }
 
 // The copy of B is 8 * nrhs bytes. With nrhs = 2^61 - 32 it is 2^64 - 256, which fits,
@@ -618,8 +642,13 @@ TEST(csrsm_size_pre_checkin, RejectsOverflowingColumnMajorCopyOfB)
 TEST(csrsm_size_pre_checkin, RejectsOverflowingSumWithColumnMajorCopyOfB)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(spsm_buffer_size_i64(
-                  1, (static_cast<int64_t>(1) << 61) - 32, rocsparse_order_column, buffer_size),
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(
+                  rocsparse_spsm_stage_buffer_size,
+                  1,
+                  (static_cast<int64_t>(1) << 61) - 32,
+                  rocsparse_order_column,
+                  &buffer_size,
+                  nullptr),
               rocsparse_status_invalid_size);
 }
 
@@ -628,7 +657,47 @@ TEST(csrsm_size_pre_checkin, RejectsOverflowingSumWithColumnMajorCopyOfB)
 TEST(csrsm_size_pre_checkin, RejectsOverflowingRoundingOfColumnMajorCopyOfB)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(spsm_buffer_size_i64(
-                  1, (static_cast<int64_t>(1) << 61) - 1, rocsparse_order_column, buffer_size),
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(
+                  rocsparse_spsm_stage_buffer_size,
+                  1,
+                  (static_cast<int64_t>(1) << 61) - 1,
+                  rocsparse_order_column,
+                  &buffer_size,
+                  nullptr),
+              rocsparse_status_invalid_size);
+}
+
+// The compute stage forms the same sizes as the buffer-size stage and must reject an
+// unrepresentable size before it writes B, C, or the temporary buffer. The pointers
+// are placeholders: a compute stage that wrote through them would fault instead of
+// returning, so a regression that moves a check below a write fails here.
+TEST(csrsm_size_pre_checkin, ComputeStageRejectsBeforeAnyWrite)
+{
+    void* placeholder_temp = reinterpret_cast<void*>(0x10);
+
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_compute,
+                                                            4194303,
+                                                            csrsm_size_pre_checkin_helper::max_nrhs,
+                                                            rocsparse_order_row,
+                                                            nullptr,
+                                                            placeholder_temp),
+              rocsparse_status_invalid_size);
+
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(
+                  rocsparse_spsm_stage_compute,
+                  1,
+                  static_cast<int64_t>(1) << 61,
+                  rocsparse_order_column,
+                  nullptr,
+                  placeholder_temp),
+              rocsparse_status_invalid_size);
+
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(
+                  rocsparse_spsm_stage_compute,
+                  1,
+                  (static_cast<int64_t>(1) << 61) - 32,
+                  rocsparse_order_column,
+                  nullptr,
+                  placeholder_temp),
               rocsparse_status_invalid_size);
 }
