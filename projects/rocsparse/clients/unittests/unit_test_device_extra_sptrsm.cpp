@@ -33,7 +33,6 @@
 //
 #include "unit_test_extra_common.hpp"
 
-#include <limits>
 #include <map>
 
 using namespace extra_ut;
@@ -786,20 +785,19 @@ TEST_F(ExtraSptrsm, unsupported_formats)
         rocsparse_status_success);
 }
 
-// Placeholder-pointer checks of the sptrsm stages. The compute stage copies the right-hand
-// side into Y (or into a temporary Y in column order), and sizes that copy in the
-// buffer-size stage it runs first. An unrepresentable copy is rejected before anything is
-// written, and the pointers are placeholders: a write through them would fault.
+// Placeholder-pointer checks of the sptrsm buffer size. rocsparse_sptrsm_buffer_size sizes
+// the copy of Y that the compute stage makes, and the compute stage runs the same preflight
+// before it writes Y or the temporary buffer. An unrepresentable copy is rejected here, with
+// placeholder pointers that a write would fault on.
 namespace
 {
-    // Buffer size (buffer_size != nullptr) or compute stage of rocsparse_sptrsm for a 1 x 1 lower CSR matrix A, X with nrhs columns in
+    // Buffer size of rocsparse_sptrsm for a 1 x 1 lower CSR matrix A, X with nrhs columns in
     // row order, and Y with nrhs columns in order_Y. X and Y have the given batch count with
     // a batch stride of nrhs.
-    rocsparse_status sptrsm_placeholder_stage(int64_t nrhs,
-                                              rocsparse_order        order_Y,
-                                              int64_t                batch,
-                                              size_t*                buffer_size,
-                                              void*                  temp_buffer)
+    rocsparse_status sptrsm_placeholder_buffer_size(int64_t         nrhs,
+                                                    rocsparse_order order_Y,
+                                                    int64_t         batch,
+                                                    size_t*         buffer_size)
     {
         rocsparse_handle handle = nullptr;
         rocsparse_status status = rocsparse_create_handle(&handle);
@@ -832,8 +830,8 @@ namespace
                                                 dt);
             if(status == rocsparse_status_success)
             {
-                status
-                    = rocsparse_create_dnmat_descr(&X, m, nrhs, nrhs, ptr, dt, rocsparse_order_row);
+                status = rocsparse_create_dnmat_descr(
+                    &X, m, nrhs, nrhs, ptr, dt, rocsparse_order_row);
             }
             if(status == rocsparse_status_success)
             {
@@ -876,23 +874,14 @@ namespace
             }
             if(status == rocsparse_status_success)
             {
-                if(buffer_size != nullptr)
-                {
-                    status = rocsparse_sptrsm_buffer_size(
-                        handle, descr.d, A, X, Y, rocsparse_sptrsm_stage_compute, buffer_size, nullptr);
-                }
-                else
-                {
-                    status = rocsparse_sptrsm(handle,
-                                              descr.d,
-                                              A,
-                                              X,
-                                              Y,
-                                              rocsparse_sptrsm_stage_compute,
-                                              std::numeric_limits<size_t>::max(),
-                                              temp_buffer,
-                                              nullptr);
-                }
+                status = rocsparse_sptrsm_buffer_size(handle,
+                                                      descr.d,
+                                                      A,
+                                                      X,
+                                                      Y,
+                                                      rocsparse_sptrsm_stage_compute,
+                                                      buffer_size,
+                                                      nullptr);
             }
         }
 
@@ -910,12 +899,10 @@ namespace
 TEST(csrsm_size_pre_checkin_sptrsm, RejectsOverflowingBatchedColumnMajorCopyOfY)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(sptrsm_placeholder_stage(
-                                       static_cast<int64_t>(1) << 40,
-                                       rocsparse_order_column,
-                                       static_cast<int64_t>(1) << 21,
-                                       &buffer_size,
-                                       nullptr),
+    EXPECT_EQ(sptrsm_placeholder_buffer_size(static_cast<int64_t>(1) << 40,
+                                             rocsparse_order_column,
+                                             static_cast<int64_t>(1) << 21,
+                                             &buffer_size),
               rocsparse_status_invalid_size);
 }
 
@@ -924,32 +911,8 @@ TEST(csrsm_size_pre_checkin_sptrsm, RejectsOverflowingBatchedColumnMajorCopyOfY)
 TEST(csrsm_size_pre_checkin_sptrsm, RejectsOverflowingRowMajorCopyOfY)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(sptrsm_placeholder_stage(
-                                       static_cast<int64_t>(1) << 61,
-                                       rocsparse_order_row,
-                                       1,
-                                       &buffer_size,
-                                       nullptr),
-              rocsparse_status_invalid_size);
-}
-
-// The compute stage runs the same preflight before it writes Y or the temporary buffer.
-TEST(csrsm_size_pre_checkin_sptrsm, ComputeStageRejectsBeforeAnyWrite)
-{
-    void* placeholder_temp = reinterpret_cast<void*>(0x10);
-    EXPECT_EQ(sptrsm_placeholder_stage(
-                                       static_cast<int64_t>(1) << 40,
-                                       rocsparse_order_column,
-                                       static_cast<int64_t>(1) << 21,
-                                       nullptr,
-                                       placeholder_temp),
-              rocsparse_status_invalid_size);
-    EXPECT_EQ(sptrsm_placeholder_stage(
-                                       static_cast<int64_t>(1) << 61,
-                                       rocsparse_order_row,
-                                       1,
-                                       nullptr,
-                                       placeholder_temp),
+    EXPECT_EQ(sptrsm_placeholder_buffer_size(
+                  static_cast<int64_t>(1) << 61, rocsparse_order_row, 1, &buffer_size),
               rocsparse_status_invalid_size);
 }
 

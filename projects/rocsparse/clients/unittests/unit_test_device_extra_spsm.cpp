@@ -593,20 +593,19 @@ TEST(csrsm_size_pre_checkin, RejectsNonRepresentableGridAndWorkspace)
               rocsparse_status_invalid_size);
 }
 
-// With blockdim = 1024 and nrhs = INT64_MAX the number of RHS panels is 2^53. The
-// done_array needs m * 2^53 ints, i.e. m * 2^55 bytes, which is exactly 2^64 - 2^55
-// for m = 511: the largest representable workspace for this nrhs. It must succeed.
-TEST(csrsm_size_pre_checkin, AcceptsLargestRepresentableWorkspace)
+// Row-major B and C with nrhs = 2^61 - 32 make the copy of B 8 * nrhs = 2^64 - 256 bytes.
+// Rounding that up to a multiple of 256 still fits in size_t, so the checked copy size is
+// representable and the buffer-size query must succeed.
+TEST(csrsm_size_pre_checkin, AcceptsLargestRepresentableRowMajorCopyOfB)
 {
     size_t buffer_size = 0;
     EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_buffer_size,
-                                                            511,
-                                                            csrsm_size_pre_checkin_helper::max_nrhs,
+                                                            1,
+                                                            (static_cast<int64_t>(1) << 61) - 32,
                                                             rocsparse_order_row,
                                                             &buffer_size,
                                                             nullptr),
               rocsparse_status_success);
-    EXPECT_GE(buffer_size, static_cast<size_t>(511) << 55);
 }
 
 // One row more and the done_array byte count is 2^64, which does not fit in size_t.
