@@ -723,12 +723,11 @@ TEST(csrsm_size_pre_checkin, RejectsOverflowingRowMajorCopyOfB)
 TEST(csrsm_size_pre_checkin, ComputeStageRejectsRowMajorBeforeAnyWrite)
 {
     void* placeholder_temp = reinterpret_cast<void*>(0x10);
-    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(
-                  rocsparse_spsm_stage_compute,
-                  1,
-                  static_cast<int64_t>(1) << 61,
-                  rocsparse_order_row,
-                  nullptr,
-                  placeholder_temp),
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_compute,
+                                                            1,
+                                                            static_cast<int64_t>(1) << 61,
+                                                            rocsparse_order_row,
+                                                            nullptr,
+                                                            placeholder_temp),
               rocsparse_status_invalid_size);
 }

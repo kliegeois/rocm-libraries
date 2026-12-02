@@ -796,11 +796,11 @@ namespace
     // row order, and Y with nrhs columns in order_Y. X and Y have the given batch count with
     // a batch stride of nrhs.
     rocsparse_status sptrsm_placeholder_stage(rocsparse_sptrsm_stage stage,
-                                              int64_t                 nrhs,
-                                              rocsparse_order         order_Y,
-                                              int64_t                 batch,
-                                              size_t*                 buffer_size,
-                                              void*                   temp_buffer)
+                                              int64_t                nrhs,
+                                              rocsparse_order        order_Y,
+                                              int64_t                batch,
+                                              size_t*                buffer_size,
+                                              void*                  temp_buffer)
     {
         rocsparse_handle handle = nullptr;
         rocsparse_status status = rocsparse_create_handle(&handle);
@@ -809,11 +809,11 @@ namespace
             return status;
         }
 
-        void*           ptr = reinterpret_cast<void*>(0x10);
-        const int64_t   m   = 1;
-        const double    alpha = 1.0;
-        const rocsparse_datatype dt = rocsparse_datatype_f64_r;
-        const int64_t   ld_Y = (order_Y == rocsparse_order_row) ? nrhs : m;
+        void*                    ptr   = reinterpret_cast<void*>(0x10);
+        const int64_t            m     = 1;
+        const double             alpha = 1.0;
+        const rocsparse_datatype dt    = rocsparse_datatype_f64_r;
+        const int64_t            ld_Y  = (order_Y == rocsparse_order_row) ? nrhs : m;
 
         rocsparse_spmat_descr A = nullptr;
         rocsparse_dnmat_descr X = nullptr;
@@ -833,7 +833,8 @@ namespace
                                                 dt);
             if(status == rocsparse_status_success)
             {
-                status = rocsparse_create_dnmat_descr(&X, m, nrhs, nrhs, ptr, dt, rocsparse_order_row);
+                status
+                    = rocsparse_create_dnmat_descr(&X, m, nrhs, nrhs, ptr, dt, rocsparse_order_row);
             }
             if(status == rocsparse_status_success)
             {
@@ -849,13 +850,21 @@ namespace
             }
             if(status == rocsparse_status_success)
             {
-                status = rocsparse_sptrsm_set_input(
-                    handle, descr.d, rocsparse_sptrsm_input_scalar_datatype, &dt, sizeof(dt), nullptr);
+                status = rocsparse_sptrsm_set_input(handle,
+                                                    descr.d,
+                                                    rocsparse_sptrsm_input_scalar_datatype,
+                                                    &dt,
+                                                    sizeof(dt),
+                                                    nullptr);
             }
             if(status == rocsparse_status_success)
             {
-                status = rocsparse_sptrsm_set_input(
-                    handle, descr.d, rocsparse_sptrsm_input_compute_datatype, &dt, sizeof(dt), nullptr);
+                status = rocsparse_sptrsm_set_input(handle,
+                                                    descr.d,
+                                                    rocsparse_sptrsm_input_compute_datatype,
+                                                    &dt,
+                                                    sizeof(dt),
+                                                    nullptr);
             }
             if(status == rocsparse_status_success)
             {
@@ -875,8 +884,15 @@ namespace
                 }
                 else
                 {
-                    status = rocsparse_sptrsm(
-                        handle, descr.d, A, X, Y, stage, std::numeric_limits<size_t>::max(), temp_buffer, nullptr);
+                    status = rocsparse_sptrsm(handle,
+                                              descr.d,
+                                              A,
+                                              X,
+                                              Y,
+                                              stage,
+                                              std::numeric_limits<size_t>::max(),
+                                              temp_buffer,
+                                              nullptr);
                 }
             }
         }

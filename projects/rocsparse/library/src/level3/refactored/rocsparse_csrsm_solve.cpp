@@ -601,11 +601,12 @@ rocsparse_status rocsparse::csrsm_compute(rocsparse_handle            handle,
         Bt = &Bt_st;
         // Same size the buffer-size stage reserved, formed with the checked helper.
         size_t Bt_nbytes{};
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(Bt->rows,
-                                                               Bt->cols,
-                                                               Bt->batch_count,
-                                                               rocsparse::datatype_sizeof(Bt->data_type),
-                                                               Bt_nbytes));
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_dense_bytes(Bt->rows,
+                                         Bt->cols,
+                                         Bt->batch_count,
+                                         rocsparse::datatype_sizeof(Bt->data_type),
+                                         Bt_nbytes));
         buf += Bt_nbytes;
     }
 

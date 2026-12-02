@@ -26,10 +26,10 @@
 
 #include "../csrsm_sizes.hpp"
 #include "../rocsparse_sptrsm_descr.hpp"
-#include "rocsparse_sptrsm_buffer_size.hpp"
 #include "rocsparse_coosm.hpp"
 #include "rocsparse_cscsm.hpp"
 #include "rocsparse_csrsm.hpp"
+#include "rocsparse_sptrsm_buffer_size.hpp"
 
 template <>
 inline bool rocsparse::enum_utils::is_invalid(rocsparse_sptrsm_stage value)
