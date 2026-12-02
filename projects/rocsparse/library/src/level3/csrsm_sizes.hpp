@@ -181,7 +181,8 @@ namespace rocsparse
     inline rocsparse_status csrsm_done_array_count(
         int64_t m, int64_t nrhs, int64_t blockdim, int64_t batch_count, int64_t& count)
     {
-        const int64_t narrays = (nrhs - 1) / blockdim + 1;
+        // Panel count from the shared grid formula, as in csrsm_num_blocks_checked.
+        const int64_t narrays = rocsparse::csrsm_num_blocks(1, nrhs, blockdim);
         int64_t       per_batch{};
         int64_t       total{};
         if(m < 0 || batch_count < 0 || !csrsm_checked_mul(m, narrays, per_batch)

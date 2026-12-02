@@ -35,6 +35,7 @@
 #include "rocsparse_coosm.hpp"
 #include "rocsparse_csc_to_csr_descr.hpp"
 #include "rocsparse_csrsm.hpp"
+#include "csrsm_sizes.hpp"
 #include "rocsparse_sptrsm_descr.hpp"
 #include "rocsparse_trm_info.hpp"
 
@@ -1061,6 +1062,16 @@ namespace rocsparse
         const int64_t             nrhs           = sptrsm_descr->get_nrhs();
         const int64_t             n              = A->rows;
 
+        // The copy of X is sized for every order before any stage writes Y. With row-major
+        // Y the copy writes the caller's Y, so the check is not limited to column-major Y.
+        size_t X_copy_nbytes{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(
+            n,
+            nrhs,
+            1,
+            rocsparse::datatype_sizeof(sptrsm_descr->get_X_datatype()),
+            X_copy_nbytes));
+
         switch(format)
         {
         case rocsparse_format_csr:
@@ -1091,11 +1102,7 @@ namespace rocsparse
             case rocsparse::sptrsm_case::T_NT:
             {
 
-                *buffer_size_in_bytes
-                    += ((rocsparse::datatype_sizeof(sptrsm_descr->get_X_datatype()) * nrhs * n - 1)
-                            / 256
-                        + 1)
-                       * 256;
+                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size_in_bytes, X_copy_nbytes));
 
                 break;
             }
@@ -1135,11 +1142,7 @@ namespace rocsparse
             case rocsparse::sptrsm_case::NT_NT:
             case rocsparse::sptrsm_case::T_NT:
             {
-                *buffer_size_in_bytes
-                    += ((rocsparse::datatype_sizeof(sptrsm_descr->get_X_datatype()) * nrhs * n - 1)
-                            / 256
-                        + 1)
-                       * 256;
+                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size_in_bytes, X_copy_nbytes));
                 break;
             }
             case rocsparse::sptrsm_case::T_T:
@@ -1185,11 +1188,7 @@ namespace rocsparse
             case rocsparse::sptrsm_case::NT_NT:
             case rocsparse::sptrsm_case::T_NT:
             {
-                *buffer_size_in_bytes
-                    += ((rocsparse::datatype_sizeof(sptrsm_descr->get_X_datatype()) * nrhs * n - 1)
-                            / 256
-                        + 1)
-                       * 256;
+                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size_in_bytes, X_copy_nbytes));
                 break;
             }
             case rocsparse::sptrsm_case::T_T:
@@ -1541,6 +1540,12 @@ namespace rocsparse
 
             RETURN_IF_ROCSPARSE_ERROR(
                 convert_scalars(handle, sptrsm_descr, sptrsm_descr->get_scalar_alpha(), &alpha));
+
+            // Validate every size the compute stage forms before it writes Y or the
+            // temporary buffer, as the buffer-size query does.
+            size_t required_buffer_size{};
+            RETURN_IF_ROCSPARSE_ERROR(rocsparse::sptrsm_buffer_size(
+                handle, sptrsm_descr, A, X, rocsparse_sptrsm_stage_compute, &required_buffer_size));
 
             if(sptrsm_descr->get_solve_mode() != rocsparse_solve_mode_triangular)
             {

@@ -134,6 +134,20 @@ namespace rocsparse
         rocsparse_dnvec_descr alpha = &alpha_st;
         rocsparse_dnmat_descr Z     = &Z_st;
 
+        // The copy of Y that the compute stage makes is sized once, for every format and
+        // order. With row-major Y the copy writes the caller's Y, so it is checked even
+        // though only column-major Y adds it to the workspace.
+        size_t Z_data_size_in_nbytes{};
+        if(sptrsm_stage == rocsparse_sptrsm_stage_compute)
+        {
+            RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(
+                Z->rows,
+                Z->cols,
+                Z->batch_count,
+                rocsparse::datatype_sizeof(Z->data_type),
+                Z_data_size_in_nbytes));
+        }
+
         switch(A_format)
         {
         case rocsparse_format_csr:
@@ -152,21 +166,11 @@ namespace rocsparse
                 RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_solve_buffer_size(
                     handle, Y->cols, A_op, X_op, alpha, A, Z, p_buffer_size_in_bytes, nullptr));
 
-                // The copy of the right-hand side into Z is sized for every order: with
-                // row-major Y, Z is the caller's Y and the copy writes it, so the size must be
-                // checked before the compute stage runs. Only column-major Y places Z in the
-                // temporary buffer.
-                size_t Z_data_size_in_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(
-                    rocsparse::csrsm_dense_bytes(Z->rows,
-                                                 Z->cols,
-                                                 Z->batch_count,
-                                                 rocsparse::datatype_sizeof(Z->data_type),
-                                                 Z_data_size_in_nbytes));
                 if(is_Y_column_order)
                 {
-                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
-                                                                         Z_data_size_in_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
+                                                   Z_data_size_in_nbytes));
                 }
                 return rocsparse_status_success;
             }
@@ -192,21 +196,11 @@ namespace rocsparse
             {
                 RETURN_IF_ROCSPARSE_ERROR(rocsparse::coosm_solve_buffer_size(
                     handle, Y->cols, A_op, X_op, alpha, A, Z, p_buffer_size_in_bytes, nullptr));
-                // The copy of the right-hand side into Z is sized for every order: with
-                // row-major Y, Z is the caller's Y and the copy writes it, so the size must be
-                // checked before the compute stage runs. Only column-major Y places Z in the
-                // temporary buffer.
-                size_t Z_data_size_in_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(
-                    rocsparse::csrsm_dense_bytes(Z->rows,
-                                                 Z->cols,
-                                                 Z->batch_count,
-                                                 rocsparse::datatype_sizeof(Z->data_type),
-                                                 Z_data_size_in_nbytes));
                 if(is_Y_column_order)
                 {
-                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
-                                                                         Z_data_size_in_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
+                                                   Z_data_size_in_nbytes));
                 }
                 return rocsparse_status_success;
             }
@@ -232,21 +226,11 @@ namespace rocsparse
             {
                 RETURN_IF_ROCSPARSE_ERROR(rocsparse::cscsm_solve_buffer_size(
                     handle, Y->cols, A_op, X_op, alpha, A, Z, p_buffer_size_in_bytes, nullptr));
-                // The copy of the right-hand side into Z is sized for every order: with
-                // row-major Y, Z is the caller's Y and the copy writes it, so the size must be
-                // checked before the compute stage runs. Only column-major Y places Z in the
-                // temporary buffer.
-                size_t Z_data_size_in_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(
-                    rocsparse::csrsm_dense_bytes(Z->rows,
-                                                 Z->cols,
-                                                 Z->batch_count,
-                                                 rocsparse::datatype_sizeof(Z->data_type),
-                                                 Z_data_size_in_nbytes));
                 if(is_Y_column_order)
                 {
-                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
-                                                                         Z_data_size_in_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
+                                                   Z_data_size_in_nbytes));
                 }
                 return rocsparse_status_success;
             }
