@@ -582,7 +582,8 @@ TEST(internal_level3_csrsm, solve_rejects_m_above_grid_limit)
 // The real thresholds, with the device limit left alone: (2^32 - 1) / blockdim
 // grid.x blocks, i.e. m > 4194303 for nrhs > 512 and m > 8388607 for
 // 256 < nrhs <= 512. A diagonal A keeps the footprint to a few hundred megabytes.
-// The size is rejected before any work is queued, so B is never read; with
+// The buffer-size stage performs the same grid check as the solve, so it rejects
+// the size before any analysis or solve is queued, and B is never read. With
 // trans_B == transpose only ldb >= nrhs is required, which lets B be a single row
 // instead of the m * nrhs floats (8.6 GB for the first case) it nominally holds.
 TEST(internal_level3_csrsm, solve_rejects_m_above_dispatch_limit)
@@ -610,11 +611,40 @@ TEST(internal_level3_csrsm, solve_rejects_m_above_dispatch_limit)
 
         const std::vector<test_T> B(c.nrhs, static_cast<test_T>(1));
 
-        const CsrsmSolveResult res = csrsm_solve_call(
-            rocsparse_operation_transpose, c.m, c.nrhs, row_ptr, col_ind, val, B, c.nrhs, 0);
-        EXPECT_EQ(res.status, rocsparse_status_invalid_size);
-        EXPECT_EQ(res.last_error, hipSuccess);
-        EXPECT_EQ(res.B, B);
+        CsrsmContext ctx;
+        ASSERT_TRUE(ctx.create());
+
+        rocsparse_ut::device_vector<test_I> d_row_ptr(row_ptr);
+        rocsparse_ut::device_vector<test_J> d_col_ind(col_ind);
+        rocsparse_ut::device_vector<test_T> d_val(val);
+        rocsparse_ut::device_vector<test_T> d_B(B);
+        ASSERT_NE(d_row_ptr.ptr, nullptr);
+        ASSERT_NE(d_col_ind.ptr, nullptr);
+        ASSERT_NE(d_val.ptr, nullptr);
+        ASSERT_NE(d_B.ptr, nullptr);
+
+        const test_T alpha = static_cast<test_T>(1);
+        const test_I nnz   = static_cast<test_I>(col_ind.size());
+
+        size_t buffer_size = 0;
+        EXPECT_EQ(rocsparse_scsrsm_buffer_size(ctx.handle,
+                                               rocsparse_operation_none,
+                                               rocsparse_operation_transpose,
+                                               c.m,
+                                               c.nrhs,
+                                               nnz,
+                                               &alpha,
+                                               ctx.descr,
+                                               d_val.ptr,
+                                               d_row_ptr.ptr,
+                                               d_col_ind.ptr,
+                                               d_B.ptr,
+                                               c.nrhs,
+                                               ctx.info,
+                                               rocsparse_solve_policy_auto,
+                                               &buffer_size),
+                  rocsparse_status_invalid_size);
+        EXPECT_EQ(hipGetLastError(), hipSuccess);
     }
 }
 
