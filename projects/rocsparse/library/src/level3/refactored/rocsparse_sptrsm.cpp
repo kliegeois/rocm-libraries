@@ -34,6 +34,7 @@
 #include "rocsparse_cscsm.hpp"
 
 #include "../rocsparse_sptrsm_descr.hpp"
+#include "rocsparse_sptrsm_buffer_size.hpp"
 
 #include "../level2/rocsparse_diagonal_solve.hpp"
 

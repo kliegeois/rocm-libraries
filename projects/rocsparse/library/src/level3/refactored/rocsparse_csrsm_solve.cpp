@@ -564,8 +564,6 @@ rocsparse_status rocsparse::csrsm_compute(rocsparse_handle            handle,
     RETURN_IF_ROCSPARSE_ERROR((nbytes <= buffer_size_in_bytes) ? rocsparse_status_success
                                                                : rocsparse_status_invalid_size);
 
-    // rocsparse::align_size(rocsparse::datatype_sizeof(B->data_type) * y->size * y->batch_count);
-
     auto buf = reinterpret_cast<char*>(buffer);
     buf += 256;
 
@@ -601,9 +599,14 @@ rocsparse_status rocsparse::csrsm_compute(rocsparse_handle            handle,
     if(case_transform_B)
     {
         Bt = &Bt_st;
-        const size_t Bt_nbytes
-            = rocsparse::datatype_sizeof(Bt->data_type) * Bt->rows * Bt->cols * Bt->batch_count;
-        buf += rocsparse::align_size(Bt_nbytes);
+        // Same size the buffer-size stage reserved, formed with the checked helper.
+        size_t Bt_nbytes{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(Bt->rows,
+                                                               Bt->cols,
+                                                               Bt->batch_count,
+                                                               rocsparse::datatype_sizeof(Bt->data_type),
+                                                               Bt_nbytes));
+        buf += Bt_nbytes;
     }
 
     rocsparse::trm_info_t* trm_info = csrsm_info->get(op_A, A->descr->fill_mode);

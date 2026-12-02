@@ -113,16 +113,3 @@ public:
     void set_X_order(rocsparse_order value);
     void set_Y_order(rocsparse_order value);
 };
-
-namespace rocsparse
-{
-    // Buffer size of the sptrsm stages. Defined in refactored/rocsparse_sptrsm_buffer_size.cpp
-    // and called by the compute stage to validate every size before its first write.
-    rocsparse_status sptrsm_buffer_size(rocsparse_handle            handle,
-                                        rocsparse_sptrsm_descr      sptrsm_descr,
-                                        rocsparse_const_spmat_descr A,
-                                        rocsparse_const_dnmat_descr X,
-                                        rocsparse_const_dnmat_descr Y,
-                                        rocsparse_sptrsm_stage      sptrsm_stage,
-                                        size_t*                     p_buffer_size_in_bytes);
-}

@@ -190,15 +190,18 @@ namespace rocsparse
             }
             }
 
+            // The copy of B into Z is sized for every order: with row-major C, Z is the
+            // caller's C, so the copy is a write and must be checked before it runs.
+            // Only column-major C places the copy in the temporary buffer.
+            size_t b_copy_nbytes{};
+            RETURN_IF_ROCSPARSE_ERROR(
+                rocsparse::csrsm_dense_bytes(matB->rows,
+                                             matB->cols,
+                                             1,
+                                             rocsparse::datatype_sizeof(matB->data_type),
+                                             b_copy_nbytes));
             if(is_C_column_order)
             {
-                size_t b_copy_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(
-                    rocsparse::csrsm_dense_bytes(matB->rows,
-                                                 matB->cols,
-                                                 1,
-                                                 rocsparse::datatype_sizeof(matB->data_type),
-                                                 b_copy_nbytes));
                 RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
             }
             return rocsparse_status_success;

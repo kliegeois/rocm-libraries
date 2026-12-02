@@ -247,11 +247,10 @@ rocsparse_status rocsparse::csrsm_solve_buffer_size(rocsparse_handle            
 
     if(transform_B)
     {
-        int64_t Bt_count{};
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(M, nrhs, Bt_count));
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(Bt_count, B_batch_count, Bt_count));
+        size_t Bt_nbytes{};
         RETURN_IF_ROCSPARSE_ERROR(
-            rocsparse::csrsm_add_aligned_bytes(p_buffer_size_in_bytes[0], Bt_count, sizeof_B));
+            rocsparse::csrsm_dense_bytes(M, nrhs, B_batch_count, sizeof_B, Bt_nbytes));
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0], Bt_nbytes));
     }
 
     if(op_A != rocsparse_operation_none)

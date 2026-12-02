@@ -33,6 +33,7 @@
 //
 #include "unit_test_extra_common.hpp"
 
+#include <limits>
 #include <map>
 
 using namespace extra_ut;
@@ -783,6 +784,158 @@ TEST_F(ExtraSptrsm, unsupported_formats)
         rocsparse_sptrsm(
             handle, descr.d, A.p, X.p, Y.p, rocsparse_sptrsm_stage_analysis, 0, nullptr, nullptr),
         rocsparse_status_success);
+}
+
+// Placeholder-pointer checks of the sptrsm stages. The compute stage copies the right-hand
+// side into Y (or into a temporary Y in column order), and sizes that copy in the
+// buffer-size stage it runs first. An unrepresentable copy is rejected before anything is
+// written, and the pointers are placeholders: a write through them would fault.
+namespace
+{
+    // One stage of rocsparse_sptrsm for a 1 x 1 lower CSR matrix A, X with nrhs columns in
+    // row order, and Y with nrhs columns in order_Y. X and Y have the given batch count with
+    // a batch stride of nrhs.
+    rocsparse_status sptrsm_placeholder_stage(rocsparse_sptrsm_stage stage,
+                                              int64_t                 nrhs,
+                                              rocsparse_order         order_Y,
+                                              int64_t                 batch,
+                                              size_t*                 buffer_size,
+                                              void*                   temp_buffer)
+    {
+        rocsparse_handle handle = nullptr;
+        rocsparse_status status = rocsparse_create_handle(&handle);
+        if(status != rocsparse_status_success)
+        {
+            return status;
+        }
+
+        void*           ptr = reinterpret_cast<void*>(0x10);
+        const int64_t   m   = 1;
+        const double    alpha = 1.0;
+        const rocsparse_datatype dt = rocsparse_datatype_f64_r;
+        const int64_t   ld_Y = (order_Y == rocsparse_order_row) ? nrhs : m;
+
+        rocsparse_spmat_descr A = nullptr;
+        rocsparse_dnmat_descr X = nullptr;
+        rocsparse_dnmat_descr Y = nullptr;
+        {
+            SptrsmDescrH descr;
+            status = rocsparse_create_csr_descr(&A,
+                                                m,
+                                                m,
+                                                m,
+                                                ptr,
+                                                ptr,
+                                                ptr,
+                                                rocsparse_indextype_i64,
+                                                rocsparse_indextype_i64,
+                                                rocsparse_index_base_zero,
+                                                dt);
+            if(status == rocsparse_status_success)
+            {
+                status = rocsparse_create_dnmat_descr(&X, m, nrhs, nrhs, ptr, dt, rocsparse_order_row);
+            }
+            if(status == rocsparse_status_success)
+            {
+                status = rocsparse_create_dnmat_descr(&Y, m, nrhs, ld_Y, ptr, dt, order_Y);
+            }
+            if(status == rocsparse_status_success)
+            {
+                status = rocsparse_dnmat_set_strided_batch(X, batch, m * nrhs);
+            }
+            if(status == rocsparse_status_success)
+            {
+                status = rocsparse_dnmat_set_strided_batch(Y, batch, m * nrhs);
+            }
+            if(status == rocsparse_status_success)
+            {
+                status = rocsparse_sptrsm_set_input(
+                    handle, descr.d, rocsparse_sptrsm_input_scalar_datatype, &dt, sizeof(dt), nullptr);
+            }
+            if(status == rocsparse_status_success)
+            {
+                status = rocsparse_sptrsm_set_input(
+                    handle, descr.d, rocsparse_sptrsm_input_compute_datatype, &dt, sizeof(dt), nullptr);
+            }
+            if(status == rocsparse_status_success)
+            {
+                status = rocsparse_sptrsm_set_input(handle,
+                                                    descr.d,
+                                                    rocsparse_sptrsm_input_scalar_alpha,
+                                                    &alpha,
+                                                    sizeof(const void*),
+                                                    nullptr);
+            }
+            if(status == rocsparse_status_success)
+            {
+                if(stage == rocsparse_sptrsm_stage_buffer_size)
+                {
+                    status = rocsparse_sptrsm_buffer_size(
+                        handle, descr.d, A, X, Y, stage, buffer_size, nullptr);
+                }
+                else
+                {
+                    status = rocsparse_sptrsm(
+                        handle, descr.d, A, X, Y, stage, std::numeric_limits<size_t>::max(), temp_buffer, nullptr);
+                }
+            }
+        }
+
+        rocsparse_destroy_dnmat_descr(Y);
+        rocsparse_destroy_dnmat_descr(X);
+        rocsparse_destroy_spmat_descr(A);
+        rocsparse_destroy_handle(handle);
+        return status;
+    }
+}
+
+// A column-major Y is copied into a workspace sized rows * cols * batch_count * sizeof(T).
+// With one row, nrhs = 2^40 and batch_count = 2^21 that is 2^64 bytes. The done_array of
+// the solve is far smaller, so the rejection comes from the batched copy of Y.
+TEST(csrsm_size_pre_checkin_sptrsm, RejectsOverflowingBatchedColumnMajorCopyOfY)
+{
+    size_t buffer_size = 0;
+    EXPECT_EQ(sptrsm_placeholder_stage(rocsparse_sptrsm_stage_buffer_size,
+                                       static_cast<int64_t>(1) << 40,
+                                       rocsparse_order_column,
+                                       static_cast<int64_t>(1) << 21,
+                                       &buffer_size,
+                                       nullptr),
+              rocsparse_status_invalid_size);
+}
+
+// A row-major Y is the copy's destination, so the copy must be sized even though it is not
+// placed in the workspace. With nrhs = 2^61 and one row, 8 * 2^61 = 2^64 bytes.
+TEST(csrsm_size_pre_checkin_sptrsm, RejectsOverflowingRowMajorCopyOfY)
+{
+    size_t buffer_size = 0;
+    EXPECT_EQ(sptrsm_placeholder_stage(rocsparse_sptrsm_stage_buffer_size,
+                                       static_cast<int64_t>(1) << 61,
+                                       rocsparse_order_row,
+                                       1,
+                                       &buffer_size,
+                                       nullptr),
+              rocsparse_status_invalid_size);
+}
+
+// The compute stage runs the same preflight before it writes Y or the temporary buffer.
+TEST(csrsm_size_pre_checkin_sptrsm, ComputeStageRejectsBeforeAnyWrite)
+{
+    void* placeholder_temp = reinterpret_cast<void*>(0x10);
+    EXPECT_EQ(sptrsm_placeholder_stage(rocsparse_sptrsm_stage_compute,
+                                       static_cast<int64_t>(1) << 40,
+                                       rocsparse_order_column,
+                                       static_cast<int64_t>(1) << 21,
+                                       nullptr,
+                                       placeholder_temp),
+              rocsparse_status_invalid_size);
+    EXPECT_EQ(sptrsm_placeholder_stage(rocsparse_sptrsm_stage_compute,
+                                       static_cast<int64_t>(1) << 61,
+                                       rocsparse_order_row,
+                                       1,
+                                       nullptr,
+                                       placeholder_temp),
+              rocsparse_status_invalid_size);
 }
 
 #endif // ROCSPARSE_WITH_TRSM_REFACTORING

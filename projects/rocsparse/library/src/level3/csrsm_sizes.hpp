@@ -164,13 +164,15 @@ namespace rocsparse
             num_blocks = 0;
             return rocsparse_status_success;
         }
-        const int64_t narrays = (nrhs - 1) / blockdim + 1;
+        // csrsm_num_blocks(1, nrhs, blockdim) is the number of RHS panels, narrays.
+        // Taking it from the shared formula keeps the expression in one place.
+        const int64_t narrays = rocsparse::csrsm_num_blocks(1, nrhs, blockdim);
         int64_t       product{};
         if(!csrsm_checked_mul(narrays, m, product))
         {
             return rocsparse_status_invalid_size;
         }
-        num_blocks = rocsparse::csrsm_num_blocks(m, nrhs, blockdim);
+        num_blocks = product;
         return rocsparse_status_success;
     }
 

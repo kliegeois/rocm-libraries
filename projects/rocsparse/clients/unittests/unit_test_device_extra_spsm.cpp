@@ -701,3 +701,34 @@ TEST(csrsm_size_pre_checkin, ComputeStageRejectsBeforeAnyWrite)
                   placeholder_temp),
               rocsparse_status_invalid_size);
 }
+
+// Row-major B and C make the copy of B land in C itself, so the copy is a write to the
+// caller's matrix. Its size rows * cols * sizeof(T) is formed with the same checks as the
+// column-major copy, with m = 1 and nrhs = 2^61 it is 2^64 bytes and must be rejected by
+// the buffer-size stage before compute writes C.
+TEST(csrsm_size_pre_checkin, RejectsOverflowingRowMajorCopyOfB)
+{
+    size_t buffer_size = 0;
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_buffer_size,
+                                                            1,
+                                                            static_cast<int64_t>(1) << 61,
+                                                            rocsparse_order_row,
+                                                            &buffer_size,
+                                                            nullptr),
+              rocsparse_status_invalid_size);
+}
+
+// Same dimensions as RejectsOverflowingRowMajorCopyOfB through the compute stage: C must
+// not be written, so the placeholder pointers would fault if the copy ran first.
+TEST(csrsm_size_pre_checkin, ComputeStageRejectsRowMajorBeforeAnyWrite)
+{
+    void* placeholder_temp = reinterpret_cast<void*>(0x10);
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(
+                  rocsparse_spsm_stage_compute,
+                  1,
+                  static_cast<int64_t>(1) << 61,
+                  rocsparse_order_row,
+                  nullptr,
+                  placeholder_temp),
+              rocsparse_status_invalid_size);
+}

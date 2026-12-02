@@ -30,6 +30,7 @@
 
 #include "rocsparse_common.hpp"
 #include "rocsparse_control.hpp"
+#include "rocsparse_grid.hpp"
 #include "rocsparse_primitives.hpp"
 #include "rocsparse_utility.hpp"
 namespace rocsparse
@@ -245,6 +246,16 @@ rocsparse_status rocsparse::csrsm_buffer_size_core(rocsparse_handle          han
     }
 
     blockdim <<= 1;
+
+    // Reject the same grids the solve stage rejects, so a buffer size is never
+    // reported for a solve that would refuse to launch.
+    if(static_cast<int64_t>(rocsparse::get_grid_size_x(handle, m, blockdim)) < m)
+    {
+        RETURN_WITH_MESSAGE_IF_ROCSPARSE_ERROR(
+            rocsparse_status_invalid_size,
+            "csrsm_buffer_size: m exceeds the largest grid.x supported for this number of "
+            "right hand sides.");
+    }
 
     // int done_array: m * narrays ints, with narrays held in 64 bits.
     int64_t done_count{};
