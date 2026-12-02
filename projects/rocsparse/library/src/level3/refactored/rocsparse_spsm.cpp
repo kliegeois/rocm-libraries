@@ -99,16 +99,6 @@ bool rocsparse::enum_utils::is_invalid(rocsparse_spsm_stage value_)
 
 namespace rocsparse
 {
-    // Bytes of the column-major copy of B, with int64 and size_t overflow checked.
-    static inline rocsparse_status spsm_b_copy_bytes(rocsparse_const_dnmat_descr matB,
-                                                     size_t&                     nbytes)
-    {
-        int64_t count{};
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(matB->rows, matB->cols, count));
-        return rocsparse::csrsm_aligned_bytes(
-            count, rocsparse::datatype_sizeof(matB->data_type), nbytes);
-    }
-
     rocsparse_status spsm(rocsparse_handle            handle,
                           rocsparse_operation         trans_A,
                           rocsparse_operation         trans_B,
@@ -203,7 +193,7 @@ namespace rocsparse
             if(is_C_column_order)
             {
                 size_t b_copy_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
                 RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
             }
             return rocsparse_status_success;
@@ -215,7 +205,7 @@ namespace rocsparse
             if(is_C_column_order)
             {
                 size_t b_copy_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
                 csrsm_buffer = reinterpret_cast<char*>(temp_buffer) + b_copy_nbytes;
             }
 
@@ -334,6 +324,21 @@ namespace rocsparse
         case rocsparse_spsm_stage_compute:
         {
 
+            // Validate every size the compute path forms before the first write to
+            // temp_buffer, B, or C. The buffer-size stage runs the same checks.
+            size_t required_buffer_size{};
+            RETURN_IF_ROCSPARSE_ERROR(rocsparse::spsm(handle,
+                                                      trans_A,
+                                                      trans_B,
+                                                      alpha_pointer,
+                                                      matA,
+                                                      matB,
+                                                      matC,
+                                                      alg,
+                                                      rocsparse_spsm_stage_buffer_size,
+                                                      &required_buffer_size,
+                                                      nullptr));
+
             const bool is_B_row_order    = (matB->order == rocsparse_order_row);
             const bool is_B_op_transpose = (trans_B != rocsparse_operation_none);
 
@@ -343,7 +348,7 @@ namespace rocsparse
             if(is_C_column_order)
             {
                 size_t nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), nbytes));
                 matsm_buffer = reinterpret_cast<char*>(temp_buffer) + nbytes;
                 matsm_buffer_size_in_bytes -= nbytes;
             }

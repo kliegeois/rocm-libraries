@@ -28,6 +28,7 @@
 #include "rocsparse_coosm.hpp"
 #include "rocsparse_cscsm.hpp"
 #include "rocsparse_csrsm.hpp"
+#include "../csrsm_sizes.hpp"
 
 template <>
 inline bool rocsparse::enum_utils::is_invalid(rocsparse_sptrsm_stage value)
@@ -94,7 +95,7 @@ inline bool rocsparse::enum_utils::is_invalid(rocsparse_sptrsm_output value)
 
 namespace rocsparse
 {
-    static rocsparse_status sptrsm_buffer_size(rocsparse_handle            handle,
+    rocsparse_status sptrsm_buffer_size(rocsparse_handle            handle,
                                                rocsparse_sptrsm_descr      sptrsm_descr,
                                                rocsparse_const_spmat_descr A,
                                                rocsparse_const_dnmat_descr X,
@@ -132,9 +133,6 @@ namespace rocsparse
         rocsparse_dnvec_descr alpha = &alpha_st;
         rocsparse_dnmat_descr Z     = &Z_st;
 
-        const size_t Z_data_size_in_nbytes = rocsparse::align_size(
-            rocsparse::datatype_sizeof(Z->data_type) * Z->rows * Z->cols * Z->batch_count);
-
         switch(A_format)
         {
         case rocsparse_format_csr:
@@ -155,7 +153,14 @@ namespace rocsparse
 
                 if(is_Y_column_order)
                 {
-                    p_buffer_size_in_bytes[0] += Z_data_size_in_nbytes;
+                    size_t Z_data_size_in_nbytes{};
+                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(Z->rows,
+                                                                           Z->cols,
+                                                                           Z->batch_count,
+                                                                           rocsparse::datatype_sizeof(Z->data_type),
+                                                                           Z_data_size_in_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0], Z_data_size_in_nbytes));
                 }
                 return rocsparse_status_success;
             }
@@ -183,7 +188,14 @@ namespace rocsparse
                     handle, Y->cols, A_op, X_op, alpha, A, Z, p_buffer_size_in_bytes, nullptr));
                 if(is_Y_column_order)
                 {
-                    p_buffer_size_in_bytes[0] += Z_data_size_in_nbytes;
+                    size_t Z_data_size_in_nbytes{};
+                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(Z->rows,
+                                                                           Z->cols,
+                                                                           Z->batch_count,
+                                                                           rocsparse::datatype_sizeof(Z->data_type),
+                                                                           Z_data_size_in_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0], Z_data_size_in_nbytes));
                 }
                 return rocsparse_status_success;
             }
@@ -211,7 +223,14 @@ namespace rocsparse
                     handle, Y->cols, A_op, X_op, alpha, A, Z, p_buffer_size_in_bytes, nullptr));
                 if(is_Y_column_order)
                 {
-                    p_buffer_size_in_bytes[0] += Z_data_size_in_nbytes;
+                    size_t Z_data_size_in_nbytes{};
+                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(Z->rows,
+                                                                           Z->cols,
+                                                                           Z->batch_count,
+                                                                           rocsparse::datatype_sizeof(Z->data_type),
+                                                                           Z_data_size_in_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(
+                        rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0], Z_data_size_in_nbytes));
                 }
                 return rocsparse_status_success;
             }

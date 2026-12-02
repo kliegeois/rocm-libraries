@@ -29,6 +29,7 @@
 #include "rocsparse_common.h"
 #include "rocsparse_coosm.hpp"
 #include "rocsparse_csrsm.hpp"
+#include "../csrsm_sizes.hpp"
 
 #include "rocsparse_cscsm.hpp"
 
@@ -415,6 +416,19 @@ namespace rocsparse
             }
         }
 
+        //
+        // Validate every size the compute path forms before the first write to Y or the
+        // temporary buffer. The buffer-size stage runs the same checks.
+        //
+        size_t required_buffer_size{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::sptrsm_buffer_size(handle,
+                                                                sptrsm_descr,
+                                                                A,
+                                                                X,
+                                                                Y,
+                                                                rocsparse_sptrsm_stage_compute,
+                                                                &required_buffer_size));
+
         _rocsparse_dnmat_descr Z_st{true,
                                     Y->rows,
                                     Y->cols,
@@ -431,8 +445,12 @@ namespace rocsparse
 
         if(Y_is_column_order)
         {
-            const size_t nbytes = rocsparse::align_size(rocsparse::datatype_sizeof(Z->data_type)
-                                                        * Z->rows * Z->cols * Z->batch_count);
+            size_t nbytes{};
+            RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(Z->rows,
+                                                                   Z->cols,
+                                                                   Z->batch_count,
+                                                                   rocsparse::datatype_sizeof(Z->data_type),
+                                                                   nbytes));
             RETURN_IF_ROCSPARSE_ERROR((nbytes <= buffer_size_in_bytes)
                                           ? rocsparse_status_success
                                           : rocsparse_status_invalid_size);

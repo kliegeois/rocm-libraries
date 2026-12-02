@@ -24,6 +24,7 @@
 
 #pragma once
 
+#include "csrsm_device.h"
 #include "rocsparse_common.hpp"
 
 #include <cstddef>
@@ -43,36 +44,55 @@ namespace rocsparse
     // memory. Every such size is formed with the helpers below, which return
     // rocsparse_status_invalid_size instead of a wrapped value.
     //
+    // Each helper computes into a local and assigns its output only on success, so
+    // a failing call leaves its output argument exactly as it was on entry.
+    //
 
     template <typename T>
     inline bool checked_mul(T a, T b, T& out)
     {
-        return !__builtin_mul_overflow(a, b, &out);
+        T product{};
+        if(__builtin_mul_overflow(a, b, &product))
+        {
+            return false;
+        }
+        out = product;
+        return true;
     }
 
     template <typename T>
     inline bool checked_add(T a, T b, T& out)
     {
-        return !__builtin_add_overflow(a, b, &out);
+        T sum{};
+        if(__builtin_add_overflow(a, b, &sum))
+        {
+            return false;
+        }
+        out = sum;
+        return true;
     }
 
     // out = a * b for non-negative extents.
     inline rocsparse_status csrsm_mul(int64_t a, int64_t b, int64_t& out)
     {
-        if(a < 0 || b < 0 || !checked_mul(a, b, out))
+        int64_t product{};
+        if(a < 0 || b < 0 || !checked_mul(a, b, product))
         {
             return rocsparse_status_invalid_size;
         }
+        out = product;
         return rocsparse_status_success;
     }
 
     // bytes = count * elem_size, for a non-negative count.
     inline rocsparse_status csrsm_bytes(int64_t count, size_t elem_size, size_t& bytes)
     {
-        if(count < 0 || !checked_mul(static_cast<size_t>(count), elem_size, bytes))
+        size_t product{};
+        if(count < 0 || !checked_mul(static_cast<size_t>(count), elem_size, product))
         {
             return rocsparse_status_invalid_size;
         }
+        bytes = product;
         return rocsparse_status_success;
     }
 
@@ -91,13 +111,34 @@ namespace rocsparse
         return rocsparse_status_success;
     }
 
-    // total += bytes, rejecting a sum that does not fit in size_t.
-    inline rocsparse_status csrsm_add_bytes(size_t& total, size_t bytes)
+    // bytes = 256-aligned storage of a dense rows x cols matrix, or of batch_count
+    // such matrices, with elem_size bytes per element. Use batch_count = 1 for a
+    // single matrix.
+    inline rocsparse_status csrsm_dense_bytes(int64_t rows,
+                                              int64_t cols,
+                                              int64_t batch_count,
+                                              size_t  elem_size,
+                                              size_t& bytes)
     {
-        if(!checked_add(total, bytes, total))
+        int64_t count{};
+        int64_t total{};
+        if(csrsm_mul(rows, cols, count) != rocsparse_status_success
+           || csrsm_mul(count, batch_count, total) != rocsparse_status_success)
         {
             return rocsparse_status_invalid_size;
         }
+        return csrsm_aligned_bytes(total, elem_size, bytes);
+    }
+
+    // total += bytes, rejecting a sum that does not fit in size_t.
+    inline rocsparse_status csrsm_add_bytes(size_t& total, size_t bytes)
+    {
+        size_t sum{};
+        if(!checked_add(total, bytes, sum))
+        {
+            return rocsparse_status_invalid_size;
+        }
+        total = sum;
         return rocsparse_status_success;
     }
 
@@ -105,17 +146,19 @@ namespace rocsparse
     inline rocsparse_status csrsm_add_aligned_bytes(size_t& total, int64_t count, size_t elem_size)
     {
         size_t bytes{};
+        size_t sum{};
         if(csrsm_aligned_bytes(count, elem_size, bytes) != rocsparse_status_success
-           || !checked_add(total, bytes, total))
+           || !checked_add(total, bytes, sum))
         {
             return rocsparse_status_invalid_size;
         }
+        total = sum;
         return rocsparse_status_success;
     }
 
-    // Number of thread blocks of the csrsm solve grid, ceil(nrhs / blockdim) * m,
-    // matching rocsparse::csrsm_num_blocks but rejecting a product that does not
-    // fit in int64_t.
+    // Number of thread blocks of the csrsm solve grid, ceil(nrhs / blockdim) * m.
+    // The product is checked first, then the value is taken from
+    // rocsparse::csrsm_num_blocks (csrsm_device.h) so the formula exists once.
     inline rocsparse_status
         csrsm_num_blocks_checked(int64_t m, int64_t nrhs, int64_t blockdim, int64_t& num_blocks)
     {
@@ -125,10 +168,12 @@ namespace rocsparse
             return rocsparse_status_success;
         }
         const int64_t narrays = (nrhs - 1) / blockdim + 1;
-        if(!checked_mul(narrays, m, num_blocks))
+        int64_t       product{};
+        if(!checked_mul(narrays, m, product))
         {
             return rocsparse_status_invalid_size;
         }
+        num_blocks = rocsparse::csrsm_num_blocks(m, nrhs, blockdim);
         return rocsparse_status_success;
     }
 
@@ -139,11 +184,13 @@ namespace rocsparse
     {
         const int64_t narrays = (nrhs - 1) / blockdim + 1;
         int64_t       per_batch{};
+        int64_t       total{};
         if(m < 0 || batch_count < 0 || !checked_mul(m, narrays, per_batch)
-           || !checked_mul(per_batch, batch_count, count))
+           || !checked_mul(per_batch, batch_count, total))
         {
             return rocsparse_status_invalid_size;
         }
+        count = total;
         return rocsparse_status_success;
     }
 }

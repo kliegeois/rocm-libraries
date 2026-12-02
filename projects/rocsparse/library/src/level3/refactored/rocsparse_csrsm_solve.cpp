@@ -453,6 +453,15 @@ rocsparse_status rocsparse::csrsm_compute(rocsparse_handle            handle,
 
         rocsparse_dnvec_descr b = &b_st;
 
+        // Size and check the y workspace before the first write, which may be the
+        // conjugation of B below. y holds M elements per batch, the same count the
+        // buffer-size stage reserves.
+        size_t y_nbytes{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(
+            M, 1, B->batch_count, rocsparse::datatype_sizeof(B->data_type), y_nbytes));
+        RETURN_IF_ROCSPARSE_ERROR((y_nbytes <= buffer_size_in_bytes) ? rocsparse_status_success
+                                                                     : rocsparse_status_invalid_size);
+
         if(op_B == rocsparse_operation_conjugate_transpose)
         {
             RETURN_IF_ROCSPARSE_ERROR(rocsparse::dnvec_conjugate(handle, b, p_error));
@@ -469,11 +478,8 @@ rocsparse_status rocsparse::csrsm_compute(rocsparse_handle            handle,
 
         rocsparse_dnvec_descr y = &y_st;
 
-        // y->size because y_inc = 1;
-        const size_t nbytes = rocsparse::align_size(rocsparse::datatype_sizeof(B->data_type)
-                                                    * y->size * y->batch_count);
-        buf += nbytes;
-        buffer_size_in_bytes -= nbytes;
+        buf += y_nbytes;
+        buffer_size_in_bytes -= y_nbytes;
 
         RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsv_solve(handle,
                                                          op_A,

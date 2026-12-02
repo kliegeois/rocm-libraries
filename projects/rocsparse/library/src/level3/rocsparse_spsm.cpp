@@ -291,16 +291,6 @@ namespace rocsparse
         return rocsparse_status_success;
     }
 
-    // Bytes of the optional column-major copy of B, with int64 and size_t overflow checked.
-    static inline rocsparse_status spsm_b_copy_bytes(rocsparse_const_dnmat_descr matB,
-                                                     size_t&                     nbytes)
-    {
-        int64_t count{};
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(matB->rows, matB->cols, count));
-        return rocsparse::csrsm_aligned_bytes(
-            count, rocsparse::datatype_sizeof(matB->data_type), nbytes);
-    }
-
     static rocsparse_status spsm_solve_T_NT(rocsparse_handle            handle,
                                             rocsparse_operation         trans_A,
                                             rocsparse_operation         trans_B,
@@ -320,7 +310,7 @@ namespace rocsparse
         // 2) B row order + non-transposed and C col order
         void* spsm_buffer  = temp_buffer;
         size_t b_copy_nbytes{};
-        RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
         void* csrsm_buffer = ((char*)temp_buffer) + b_copy_nbytes;
 
         if(matB->rows > 0 && matB->cols > 0)
@@ -654,7 +644,7 @@ namespace rocsparse
         // 2) B col order + non-transposed and C col order
         void* spsm_buffer = temp_buffer;
         size_t b_copy_nbytes{};
-        RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
         void* csrsm_buffer = ((char*)temp_buffer) + b_copy_nbytes;
 
         if(matB->rows > 0 && matB->cols > 0)
@@ -870,7 +860,7 @@ namespace rocsparse
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
                     size_t b_copy_nbytes{};
-                    RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
                     RETURN_IF_ROCSPARSE_ERROR(
                         rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
                 }
@@ -903,7 +893,7 @@ namespace rocsparse
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
                     size_t b_copy_nbytes{};
-                    RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
                     RETURN_IF_ROCSPARSE_ERROR(
                         rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
                 }
@@ -945,7 +935,7 @@ namespace rocsparse
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
                     size_t b_copy_nbytes{};
-                    RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
                     RETURN_IF_ROCSPARSE_ERROR(
                         rocsparse::csrsm_add_bytes(*buffer_size, b_copy_nbytes));
                 }
@@ -969,7 +959,7 @@ namespace rocsparse
             if(spsm_case == rocsparse::spsm_case::NT_NT || spsm_case == rocsparse::spsm_case::T_NT)
             {
                 size_t b_copy_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(spsm_b_copy_bytes(matB, b_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows, matB->cols, 1, rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
                 csrsm_buffer = reinterpret_cast<char*>(temp_buffer) + b_copy_nbytes;
             }
 
@@ -1105,6 +1095,21 @@ namespace rocsparse
 
         case rocsparse_spsm_stage_compute:
         {
+            // Validate every size the compute path forms before the first write to
+            // temp_buffer, B, or C. The buffer-size stage runs the same checks.
+            size_t required_buffer_size{};
+            RETURN_IF_ROCSPARSE_ERROR(rocsparse::spsm(handle,
+                                                      trans_A,
+                                                      trans_B,
+                                                      alpha,
+                                                      matA,
+                                                      matB,
+                                                      matC,
+                                                      alg,
+                                                      rocsparse_spsm_stage_buffer_size,
+                                                      &required_buffer_size,
+                                                      nullptr));
+
             switch(spsm_case)
             {
             case rocsparse::spsm_case::T_T:

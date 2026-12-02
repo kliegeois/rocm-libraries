@@ -573,9 +573,11 @@ rocsparse_status rocsparse::csrsm_solve_core(rocsparse_handle          handle,
         //
         // Call csrsv.
         //
+        size_t y_nbytes{};
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_aligned_bytes(static_cast<int64_t>(m), sizeof(T), y_nbytes));
         T* y        = reinterpret_cast<T*>(temp_buffer);
-        temp_buffer = reinterpret_cast<void*>(reinterpret_cast<char*>(temp_buffer)
-                                              + ((sizeof(T) * m - 1) / 256 + 1) * 256);
+        temp_buffer = reinterpret_cast<void*>(reinterpret_cast<char*>(temp_buffer) + y_nbytes);
         const int64_t b_inc
             = (trans_B == rocsparse_operation_none && order_B == rocsparse_order_column) ? 1 : ldb;
 
