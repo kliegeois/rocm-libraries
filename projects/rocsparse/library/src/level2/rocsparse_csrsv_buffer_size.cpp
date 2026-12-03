@@ -79,13 +79,17 @@ rocsparse_status rocsparse::csrsv_analysis_workspace_bytes(rocsparse_handle    h
         // Determine rocprim buffer size
         auto calculate_size = rocsparse::find_radix_sort_pairs_buffer_size(col_type, row_type);
 
-        RETURN_IF_ROCSPARSE_ERROR((calculate_size(handle, nnz, startbit, endbit, &transpose_size, true)));
+        RETURN_IF_ROCSPARSE_ERROR(
+            (calculate_size(handle, nnz, startbit, endbit, &transpose_size, true)));
         // rocPRIM does not support in-place sorting, so we need an additional buffer
         // rocsparse_int max_nnz
         RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(transpose_size, 256));
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_aligned_bytes(transpose_size, m, sizeof(int32_t)));
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_aligned_bytes(transpose_size, nnz, sizeof_J));
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_aligned_bytes(transpose_size, nnz, sizeof_I));
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_add_aligned_bytes(transpose_size, m, sizeof(int32_t)));
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_add_aligned_bytes(transpose_size, nnz, sizeof_J));
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_add_aligned_bytes(transpose_size, nnz, sizeof_I));
         buffer_size = rocsparse::max(buffer_size, transpose_size);
     }
 

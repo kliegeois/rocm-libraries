@@ -117,7 +117,8 @@ namespace rocsparse
         // Total of the workspace the solve writes after the 256 byte header, accumulated with the
         // checked helpers so that a total that is not representable is rejected before the memset.
         size_t workspace_nbytes = 256;
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(workspace_nbytes, done_aligned_nbytes));
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_add_bytes(workspace_nbytes, done_aligned_nbytes));
         int* done_array = reinterpret_cast<int*>(ptr);
         ptr += done_aligned_nbytes;
 
@@ -130,7 +131,8 @@ namespace rocsparse
             size_t Bt_aligned_nbytes{};
             RETURN_IF_ROCSPARSE_ERROR(
                 rocsparse::csrsm_aligned_bytes(Bt_count, sizeof(T), Bt_aligned_nbytes));
-            RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(workspace_nbytes, Bt_aligned_nbytes));
+            RETURN_IF_ROCSPARSE_ERROR(
+                rocsparse::csrsm_add_bytes(workspace_nbytes, Bt_aligned_nbytes));
             Bt = reinterpret_cast<T*>(ptr);
             ptr += Bt_aligned_nbytes;
         }
@@ -144,7 +146,8 @@ namespace rocsparse
             size_t At_aligned_nbytes{};
             RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_aligned_bytes(
                 nnz, rocsparse::max(sizeof(I), sizeof(T)), At_aligned_nbytes));
-            RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(workspace_nbytes, At_aligned_nbytes));
+            RETURN_IF_ROCSPARSE_ERROR(
+                rocsparse::csrsm_add_bytes(workspace_nbytes, At_aligned_nbytes));
             At = reinterpret_cast<T*>(ptr);
         }
 
