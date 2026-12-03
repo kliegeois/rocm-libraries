@@ -861,10 +861,12 @@ namespace rocsparse
                 // B is copied for every order. With row-major C the copy writes the caller's C, so it
                 // is sized before any write. Only NT_NT and T_NT add the copy to the workspace.
                 size_t b_copy_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows,
-                                                     matB->cols,
-                                                     1,
-                                                     rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(
+                    rocsparse::csrsm_dense_bytes(matB->rows,
+                                                 matB->cols,
+                                                 1,
+                                                 rocsparse::datatype_sizeof(matB->data_type),
+                                                 b_copy_nbytes));
                 if(spsm_case == rocsparse::spsm_case::NT_NT
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
@@ -899,10 +901,12 @@ namespace rocsparse
                 // B is copied for every order. With row-major C the copy writes the caller's C, so it
                 // is sized before any write. Only NT_NT and T_NT add the copy to the workspace.
                 size_t b_copy_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows,
-                                                     matB->cols,
-                                                     1,
-                                                     rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(
+                    rocsparse::csrsm_dense_bytes(matB->rows,
+                                                 matB->cols,
+                                                 1,
+                                                 rocsparse::datatype_sizeof(matB->data_type),
+                                                 b_copy_nbytes));
                 if(spsm_case == rocsparse::spsm_case::NT_NT
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {
@@ -946,10 +950,12 @@ namespace rocsparse
                 // B is copied for every order. With row-major C the copy writes the caller's C, so it
                 // is sized before any write. Only NT_NT and T_NT add the copy to the workspace.
                 size_t b_copy_nbytes{};
-                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(matB->rows,
-                                                     matB->cols,
-                                                     1,
-                                                     rocsparse::datatype_sizeof(matB->data_type), b_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(
+                    rocsparse::csrsm_dense_bytes(matB->rows,
+                                                 matB->cols,
+                                                 1,
+                                                 rocsparse::datatype_sizeof(matB->data_type),
+                                                 b_copy_nbytes));
                 if(spsm_case == rocsparse::spsm_case::NT_NT
                    || spsm_case == rocsparse::spsm_case::T_NT)
                 {

@@ -641,13 +641,12 @@ TEST(csrsm_size_pre_checkin, RejectsOverflowingColumnMajorCopyOfB)
 TEST(csrsm_size_pre_checkin, RejectsOverflowingSumWithColumnMajorCopyOfB)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(
-                  rocsparse_spsm_stage_buffer_size,
-                  1,
-                  (static_cast<int64_t>(1) << 61) - 32,
-                  rocsparse_order_column,
-                  &buffer_size,
-                  nullptr),
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_buffer_size,
+                                                            1,
+                                                            (static_cast<int64_t>(1) << 61) - 32,
+                                                            rocsparse_order_column,
+                                                            &buffer_size,
+                                                            nullptr),
               rocsparse_status_invalid_size);
 }
 
@@ -656,13 +655,12 @@ TEST(csrsm_size_pre_checkin, RejectsOverflowingSumWithColumnMajorCopyOfB)
 TEST(csrsm_size_pre_checkin, RejectsOverflowingRoundingOfColumnMajorCopyOfB)
 {
     size_t buffer_size = 0;
-    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(
-                  rocsparse_spsm_stage_buffer_size,
-                  1,
-                  (static_cast<int64_t>(1) << 61) - 1,
-                  rocsparse_order_column,
-                  &buffer_size,
-                  nullptr),
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_buffer_size,
+                                                            1,
+                                                            (static_cast<int64_t>(1) << 61) - 1,
+                                                            rocsparse_order_column,
+                                                            &buffer_size,
+                                                            nullptr),
               rocsparse_status_invalid_size);
 }
 
@@ -682,22 +680,20 @@ TEST(csrsm_size_pre_checkin, ComputeStageRejectsBeforeAnyWrite)
                                                             placeholder_temp),
               rocsparse_status_invalid_size);
 
-    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(
-                  rocsparse_spsm_stage_compute,
-                  1,
-                  static_cast<int64_t>(1) << 61,
-                  rocsparse_order_column,
-                  nullptr,
-                  placeholder_temp),
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_compute,
+                                                            1,
+                                                            static_cast<int64_t>(1) << 61,
+                                                            rocsparse_order_column,
+                                                            nullptr,
+                                                            placeholder_temp),
               rocsparse_status_invalid_size);
 
-    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(
-                  rocsparse_spsm_stage_compute,
-                  1,
-                  (static_cast<int64_t>(1) << 61) - 32,
-                  rocsparse_order_column,
-                  nullptr,
-                  placeholder_temp),
+    EXPECT_EQ(csrsm_size_pre_checkin_helper::spsm_stage_i64(rocsparse_spsm_stage_compute,
+                                                            1,
+                                                            (static_cast<int64_t>(1) << 61) - 32,
+                                                            rocsparse_order_column,
+                                                            nullptr,
+                                                            placeholder_temp),
               rocsparse_status_invalid_size);
 }
 
@@ -739,33 +735,34 @@ TEST(csrsm_size_pre_checkin, RejectsOverflowingTransposedWorkspaceOfSingleRhs)
     rocsparse_handle handle = nullptr;
     ASSERT_EQ(rocsparse_create_handle(&handle), rocsparse_status_success);
 
-    void*   p     = reinterpret_cast<void*>(0x10);
-    const int64_t m   = 1;
-    const int64_t nnz = static_cast<int64_t>(1) << 60;
+    void*                    p   = reinterpret_cast<void*>(0x10);
+    const int64_t            m   = 1;
+    const int64_t            nnz = static_cast<int64_t>(1) << 60;
     rocsparse_double_complex alpha(1.0, 0.0);
 
-    rocsparse_spmat_descr A = nullptr;
-    rocsparse_dnmat_descr B = nullptr;
-    rocsparse_dnmat_descr C = nullptr;
-    rocsparse_status      st
-        = rocsparse_create_csr_descr(&A,
-                                     m,
-                                     m,
-                                     nnz,
-                                     p,
-                                     p,
-                                     p,
-                                     rocsparse_indextype_i64,
-                                     rocsparse_indextype_i64,
-                                     rocsparse_index_base_zero,
-                                     rocsparse_datatype_f64_c);
+    rocsparse_spmat_descr A  = nullptr;
+    rocsparse_dnmat_descr B  = nullptr;
+    rocsparse_dnmat_descr C  = nullptr;
+    rocsparse_status      st = rocsparse_create_csr_descr(&A,
+                                                     m,
+                                                     m,
+                                                     nnz,
+                                                     p,
+                                                     p,
+                                                     p,
+                                                     rocsparse_indextype_i64,
+                                                     rocsparse_indextype_i64,
+                                                     rocsparse_index_base_zero,
+                                                     rocsparse_datatype_f64_c);
     if(st == rocsparse_status_success)
     {
-        st = rocsparse_create_dnmat_descr(&B, m, 1, m, p, rocsparse_datatype_f64_c, rocsparse_order_column);
+        st = rocsparse_create_dnmat_descr(
+            &B, m, 1, m, p, rocsparse_datatype_f64_c, rocsparse_order_column);
     }
     if(st == rocsparse_status_success)
     {
-        st = rocsparse_create_dnmat_descr(&C, m, 1, m, p, rocsparse_datatype_f64_c, rocsparse_order_column);
+        st = rocsparse_create_dnmat_descr(
+            &C, m, 1, m, p, rocsparse_datatype_f64_c, rocsparse_order_column);
     }
     ASSERT_EQ(st, rocsparse_status_success);
 

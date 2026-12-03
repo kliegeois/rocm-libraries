@@ -30,12 +30,12 @@
 #include "../conversion/rocsparse_convert_array.hpp"
 #include "../conversion/rocsparse_convert_scalar.hpp"
 #include "../level2/rocsparse_diagonal_solve.hpp"
+#include "csrsm_sizes.hpp"
 #include "internal/level3/rocsparse_csrsm.h"
 #include "rocsparse_common.h"
 #include "rocsparse_coosm.hpp"
 #include "rocsparse_csc_to_csr_descr.hpp"
 #include "rocsparse_csrsm.hpp"
-#include "csrsm_sizes.hpp"
 #include "rocsparse_sptrsm_descr.hpp"
 #include "rocsparse_trm_info.hpp"
 
@@ -1066,11 +1066,7 @@ namespace rocsparse
         // Y the copy writes the caller's Y, so the check is not limited to column-major Y.
         size_t X_copy_nbytes{};
         RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(
-            n,
-            nrhs,
-            1,
-            rocsparse::datatype_sizeof(sptrsm_descr->get_X_datatype()),
-            X_copy_nbytes));
+            n, nrhs, 1, rocsparse::datatype_sizeof(sptrsm_descr->get_X_datatype()), X_copy_nbytes));
 
         switch(format)
         {
@@ -1102,7 +1098,8 @@ namespace rocsparse
             case rocsparse::sptrsm_case::T_NT:
             {
 
-                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size_in_bytes, X_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(
+                    rocsparse::csrsm_add_bytes(*buffer_size_in_bytes, X_copy_nbytes));
 
                 break;
             }
@@ -1142,7 +1139,8 @@ namespace rocsparse
             case rocsparse::sptrsm_case::NT_NT:
             case rocsparse::sptrsm_case::T_NT:
             {
-                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size_in_bytes, X_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(
+                    rocsparse::csrsm_add_bytes(*buffer_size_in_bytes, X_copy_nbytes));
                 break;
             }
             case rocsparse::sptrsm_case::T_T:
@@ -1188,7 +1186,8 @@ namespace rocsparse
             case rocsparse::sptrsm_case::NT_NT:
             case rocsparse::sptrsm_case::T_NT:
             {
-                RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(*buffer_size_in_bytes, X_copy_nbytes));
+                RETURN_IF_ROCSPARSE_ERROR(
+                    rocsparse::csrsm_add_bytes(*buffer_size_in_bytes, X_copy_nbytes));
                 break;
             }
             case rocsparse::sptrsm_case::T_T:

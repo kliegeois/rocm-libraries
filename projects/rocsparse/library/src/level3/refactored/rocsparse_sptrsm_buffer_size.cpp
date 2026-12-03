@@ -140,12 +140,12 @@ namespace rocsparse
         size_t Z_data_size_in_nbytes{};
         if(sptrsm_stage == rocsparse_sptrsm_stage_compute)
         {
-            RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(
-                Z->rows,
-                Z->cols,
-                Z->batch_count,
-                rocsparse::datatype_sizeof(Z->data_type),
-                Z_data_size_in_nbytes));
+            RETURN_IF_ROCSPARSE_ERROR(
+                rocsparse::csrsm_dense_bytes(Z->rows,
+                                             Z->cols,
+                                             Z->batch_count,
+                                             rocsparse::datatype_sizeof(Z->data_type),
+                                             Z_data_size_in_nbytes));
         }
 
         switch(A_format)
@@ -168,9 +168,8 @@ namespace rocsparse
 
                 if(is_Y_column_order)
                 {
-                    RETURN_IF_ROCSPARSE_ERROR(
-                        rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
-                                                   Z_data_size_in_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
+                                                                         Z_data_size_in_nbytes));
                 }
                 return rocsparse_status_success;
             }
@@ -198,9 +197,8 @@ namespace rocsparse
                     handle, Y->cols, A_op, X_op, alpha, A, Z, p_buffer_size_in_bytes, nullptr));
                 if(is_Y_column_order)
                 {
-                    RETURN_IF_ROCSPARSE_ERROR(
-                        rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
-                                                   Z_data_size_in_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
+                                                                         Z_data_size_in_nbytes));
                 }
                 return rocsparse_status_success;
             }
@@ -228,9 +226,8 @@ namespace rocsparse
                     handle, Y->cols, A_op, X_op, alpha, A, Z, p_buffer_size_in_bytes, nullptr));
                 if(is_Y_column_order)
                 {
-                    RETURN_IF_ROCSPARSE_ERROR(
-                        rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
-                                                   Z_data_size_in_nbytes));
+                    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_bytes(p_buffer_size_in_bytes[0],
+                                                                         Z_data_size_in_nbytes));
                 }
                 return rocsparse_status_success;
             }

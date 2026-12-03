@@ -830,8 +830,8 @@ namespace
                                                 dt);
             if(status == rocsparse_status_success)
             {
-                status = rocsparse_create_dnmat_descr(
-                    &X, m, nrhs, nrhs, ptr, dt, rocsparse_order_row);
+                status
+                    = rocsparse_create_dnmat_descr(&X, m, nrhs, nrhs, ptr, dt, rocsparse_order_row);
             }
             if(status == rocsparse_status_success)
             {
@@ -874,14 +874,8 @@ namespace
             }
             if(status == rocsparse_status_success)
             {
-                status = rocsparse_sptrsm_buffer_size(handle,
-                                                      descr.d,
-                                                      A,
-                                                      X,
-                                                      Y,
-                                                      rocsparse_sptrsm_stage_compute,
-                                                      buffer_size,
-                                                      nullptr);
+                status = rocsparse_sptrsm_buffer_size(
+                    handle, descr.d, A, X, Y, rocsparse_sptrsm_stage_compute, buffer_size, nullptr);
             }
         }
 
