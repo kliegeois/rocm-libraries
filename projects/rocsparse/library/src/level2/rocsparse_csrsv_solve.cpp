@@ -85,19 +85,16 @@ rocsparse_status rocsparse::csrsv_solve(rocsparse_handle            handle,
     RETURN_IF_ROCSPARSE_ERROR(
         rocsparse::csrsm_aligned_bytes(done_count, sizeof(int32_t), done_array_size_in_bytes));
 
-    // Total workspace, accumulated the same way csrsv_solve_buffer_size accumulates it: 256 bytes,
-    // the done array, and on the transposed case the transposed values. The sum is checked as a
-    // whole, so a total that is not representable is rejected before the first write.
-    size_t workspace_size_in_bytes = 256;
-    RETURN_IF_ROCSPARSE_ERROR(
-        rocsparse::csrsm_add_aligned_bytes(workspace_size_in_bytes, done_count, sizeof(int32_t)));
-    if(trans != rocsparse_operation_none)
-    {
-        int64_t transpose_count{};
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(A->batch_count, A->nnz, transpose_count));
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_add_aligned_bytes(
-            workspace_size_in_bytes, transpose_count, rocsparse::datatype_sizeof(A->data_type)));
-    }
+    // Total workspace, formed by the same helper that csrsv_solve_buffer_size uses. The sum is
+    // checked as a whole, so a total that is not representable is rejected before the first write.
+    size_t workspace_size_in_bytes{};
+    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsv_solve_workspace_bytes(trans,
+                                                                     A->rows,
+                                                                     batch_count,
+                                                                     A->batch_count,
+                                                                     A->nnz,
+                                                                     A->data_type,
+                                                                     workspace_size_in_bytes));
 
     // Buffer
     char* ptr = reinterpret_cast<char*>(temp_buffer);

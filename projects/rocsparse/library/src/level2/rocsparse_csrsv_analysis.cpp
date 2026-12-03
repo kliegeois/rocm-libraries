@@ -320,6 +320,17 @@ rocsparse_status rocsparse::gtrm_analysis(rocsparse_handle          handle,
     // Stream
     hipStream_t stream = handle->stream;
 
+    // The total workspace, accumulated as the buffer-size query accumulates it, is checked as
+    // a whole before any allocation or write.
+    size_t analysis_workspace_in_bytes{};
+    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsv_analysis_workspace_bytes(handle,
+                                                                        trans,
+                                                                        m,
+                                                                        nnz,
+                                                                        csr_row_ptr_indextype,
+                                                                        csr_col_ind_indextype,
+                                                                        analysis_workspace_in_bytes));
+
     //
     // Form the workspace and allocation sizes with the checked helpers before the
     // transposition or any other allocation or write. They match the sizes that

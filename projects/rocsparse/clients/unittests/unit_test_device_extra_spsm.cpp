@@ -958,3 +958,20 @@ TEST(csrsm_size_pre_checkin, SpsvComputeRejectsWorkspaceSumBeforeAnyWrite)
                                             rocsparse_datatype_f32_r),
               rocsparse_status_invalid_size);
 }
+
+// Preprocess (analysis) stage for a transposed double complex CSR matrix with 64-bit indices, m = 2^30 and
+// nnz = 2^60. Each nnz sized work array is 8 * 2^60 = 2^63 bytes and fits on its own, but the two together
+// do not. The analysis must reject the total before it allocates or writes through the placeholders.
+TEST(csrsm_size_pre_checkin, PreprocessStageRejectsWorkspaceSumBeforeAnyWrite)
+{
+    void* placeholder_temp = reinterpret_cast<void*>(0x10);
+    EXPECT_EQ(spsm_transposed_single_rhs_stage(rocsparse_spsm_stage_preprocess,
+                                               static_cast<int64_t>(1) << 30,
+                                               static_cast<int64_t>(1) << 60,
+                                               rocsparse_indextype_i64,
+                                               rocsparse_indextype_i64,
+                                               nullptr,
+                                               placeholder_temp,
+                                               rocsparse_order_column),
+              rocsparse_status_invalid_size);
+}
