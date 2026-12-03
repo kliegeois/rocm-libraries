@@ -753,7 +753,7 @@ static rocsparse_status spsm_transposed_single_rhs_stage(rocsparse_spsm_stage st
     rocsparse_spmat_descr A = nullptr;
     rocsparse_dnmat_descr B = nullptr;
     rocsparse_dnmat_descr C = nullptr;
-    st = rocsparse_create_csr_descr(&A,
+    st                      = rocsparse_create_csr_descr(&A,
                                     m,
                                     m,
                                     nnz,
@@ -766,13 +766,11 @@ static rocsparse_status spsm_transposed_single_rhs_stage(rocsparse_spsm_stage st
                                     rocsparse_datatype_f64_c);
     if(st == rocsparse_status_success)
     {
-        st = rocsparse_create_dnmat_descr(
-            &B, m, 1, m, p, rocsparse_datatype_f64_c, order);
+        st = rocsparse_create_dnmat_descr(&B, m, 1, m, p, rocsparse_datatype_f64_c, order);
     }
     if(st == rocsparse_status_success)
     {
-        st = rocsparse_create_dnmat_descr(
-            &C, m, 1, m, p, rocsparse_datatype_f64_c, order);
+        st = rocsparse_create_dnmat_descr(&C, m, 1, m, p, rocsparse_datatype_f64_c, order);
     }
     if(st == rocsparse_status_success)
     {
