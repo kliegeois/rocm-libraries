@@ -134,19 +134,15 @@ namespace rocsparse
         rocsparse_dnvec_descr alpha = &alpha_st;
         rocsparse_dnmat_descr Z     = &Z_st;
 
-        // The copy of Y that the compute stage makes is sized once, for every format and
-        // order. With row-major Y the copy writes the caller's Y, so it is checked even
-        // though only column-major Y adds it to the workspace.
+        // The copy of Y that the compute stage makes is sized once, for every stage, format
+        // and order, as in the legacy path. With row-major Y the copy writes the caller's Y,
+        // so it is checked even though only column-major Y adds it to the workspace.
         size_t Z_data_size_in_nbytes{};
-        if(sptrsm_stage == rocsparse_sptrsm_stage_compute)
-        {
-            RETURN_IF_ROCSPARSE_ERROR(
-                rocsparse::csrsm_dense_bytes(Z->rows,
-                                             Z->cols,
-                                             Z->batch_count,
-                                             rocsparse::datatype_sizeof(Z->data_type),
-                                             Z_data_size_in_nbytes));
-        }
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(Z->rows,
+                                                               Z->cols,
+                                                               Z->batch_count,
+                                                               rocsparse::datatype_sizeof(Z->data_type),
+                                                               Z_data_size_in_nbytes));
 
         switch(A_format)
         {

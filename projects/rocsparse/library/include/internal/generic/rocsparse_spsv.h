@@ -127,6 +127,8 @@ extern "C" {
 *  \retval      rocsparse_status_invalid_handle the library context was not initialized.
 *  \retval      rocsparse_status_invalid_pointer \p alpha, \p mat, \p x, \p y, or
 *               \p buffer_size pointer is invalid.
+*  \retval      rocsparse_status_invalid_size a workspace size derived from \p mat, \p x, or \p y
+*               is not representable.
 *  \retval      rocsparse_status_not_implemented \p trans, \p compute_type, \p stage, or \p alg is
 *               currently not supported.
 *

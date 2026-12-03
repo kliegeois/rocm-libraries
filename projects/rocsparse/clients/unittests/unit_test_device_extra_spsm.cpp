@@ -745,6 +745,8 @@ static rocsparse_status spsm_transposed_single_rhs_buffer_size(int64_t m, int64_
     rocsparse_spmat_descr A = nullptr;
     rocsparse_dnmat_descr B = nullptr;
     rocsparse_dnmat_descr C = nullptr;
+    // 32-bit index types: the analysis workspaces (4 * nnz bytes each) stay representable, so the
+    // rejection comes from the transposed values, 16 * nnz bytes, formed by the solve.
     st = rocsparse_create_csr_descr(&A,
                                     m,
                                     m,
@@ -752,8 +754,8 @@ static rocsparse_status spsm_transposed_single_rhs_buffer_size(int64_t m, int64_
                                     p,
                                     p,
                                     p,
-                                    rocsparse_indextype_i64,
-                                    rocsparse_indextype_i64,
+                                    rocsparse_indextype_i32,
+                                    rocsparse_indextype_i32,
                                     rocsparse_index_base_zero,
                                     rocsparse_datatype_f64_c);
     if(st == rocsparse_status_success)
@@ -790,8 +792,9 @@ static rocsparse_status spsm_transposed_single_rhs_buffer_size(int64_t m, int64_
 }
 
 // Transposed double complex A with nnz = 2^60 needs 16 * 2^60 = 2^64 bytes for its transposed
-// values, which does not fit in size_t. The buffer-size stage must reject it. A 2^30 x 2^30
-// matrix is the smallest square shape that can hold 2^60 stored entries.
+// values, which does not fit in size_t. The single right-hand side path reserves that workspace
+// in csrsv_solve_buffer_size, so the buffer-size stage must reject it. A 2^30 x 2^30 matrix is
+// the smallest square shape that can hold 2^60 stored entries.
 TEST(csrsm_size_pre_checkin, RejectsOverflowingTransposedWorkspaceOfSingleRhs)
 {
     size_t buffer_size = 0;

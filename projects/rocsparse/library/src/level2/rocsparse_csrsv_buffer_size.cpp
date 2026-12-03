@@ -22,7 +22,7 @@
  *
  * ************************************************************************ */
 
-#include "../level3/csrsm_sizes.hpp"
+#include "rocsparse_checked_size.hpp"
 #include "rocsparse_control.hpp"
 #include "rocsparse_csrsv.hpp"
 #include "rocsparse_primitives.hpp"

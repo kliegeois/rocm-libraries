@@ -910,4 +910,60 @@ TEST(csrsm_size_pre_checkin_sptrsm, RejectsOverflowingRowMajorCopyOfY)
               rocsparse_status_invalid_size);
 }
 
+// The compute stage must reject a column-major Y whose batched copy overflows before it writes
+// anything. Compute requires the analysis first, so a real 1 x 1 problem is analyzed, then compute
+// runs with X and Y descriptors of nrhs = 2^40 and batch_count = 2^21 whose pointers are placeholders:
+// a write before the check would fault on them.
+TEST(csrsm_size_pre_checkin_sptrsm, ComputeStageRejectsOverflowingBatchedCopyOfYBeforeWrite)
+{
+    SptrsmCase c;
+    c.m       = 1;
+    c.nrhs    = 1;
+    c.batch   = 1;
+    c.garbage = false;
+
+    rocsparse_handle handle = nullptr;
+    ASSERT_EQ(rocsparse_create_handle(&handle), rocsparse_status_success);
+    {
+        Rng                           rng(7);
+        SptrsmProblem<float, int32_t> pr(c);
+        setup<float, int32_t>(pr, handle, c, rng);
+        ASSERT_FALSE(::testing::Test::HasFatalFailure());
+
+        DevBuf<char> buf_a;
+        ASSERT_EQ((run_stage<float, int32_t>(handle, pr, rocsparse_sptrsm_stage_analysis, buf_a)),
+                  rocsparse_status_success);
+
+        void*                ptr  = reinterpret_cast<void*>(0x10);
+        const int64_t        m    = 1;
+        const int64_t        nrhs = static_cast<int64_t>(1) << 40;
+        const int64_t        batch = static_cast<int64_t>(1) << 21;
+        rocsparse_dnmat_descr X   = nullptr;
+        rocsparse_dnmat_descr Y   = nullptr;
+        ASSERT_EQ(rocsparse_create_dnmat_descr(
+                      &X, m, nrhs, nrhs, ptr, rocsparse_datatype_f32_r, rocsparse_order_row),
+                  rocsparse_status_success);
+        ASSERT_EQ(rocsparse_create_dnmat_descr(
+                      &Y, m, nrhs, m, ptr, rocsparse_datatype_f32_r, rocsparse_order_column),
+                  rocsparse_status_success);
+        ASSERT_EQ(rocsparse_dnmat_set_strided_batch(X, batch, m * nrhs), rocsparse_status_success);
+        ASSERT_EQ(rocsparse_dnmat_set_strided_batch(Y, batch, m * nrhs), rocsparse_status_success);
+
+        EXPECT_EQ(rocsparse_sptrsm(handle,
+                                   pr.descr.d,
+                                   pr.A.h.p,
+                                   X,
+                                   Y,
+                                   rocsparse_sptrsm_stage_compute,
+                                   static_cast<size_t>(-1),
+                                   ptr,
+                                   nullptr),
+                  rocsparse_status_invalid_size);
+
+        rocsparse_destroy_dnmat_descr(Y);
+        rocsparse_destroy_dnmat_descr(X);
+    }
+    rocsparse_destroy_handle(handle);
+}
+
 #endif // ROCSPARSE_WITH_TRSM_REFACTORING

@@ -25,6 +25,7 @@
 #include "../level1/rocsparse_gthr.hpp"
 #include "csrsv_device.h"
 #include "rocsparse_assign_async.hpp"
+#include "rocsparse_checked_size.hpp"
 #include "rocsparse_common.h"
 #include "rocsparse_control.hpp"
 #include "rocsparse_csrsv.hpp"
@@ -73,14 +74,31 @@ rocsparse_status rocsparse::csrsv_solve(rocsparse_handle            handle,
 
     const rocsparse_diag_type diag_type = descr->diag_type;
 
+    //
+    // Form the sizes of the done array and of the transposed values with the checked
+    // helpers before the first write into temp_buffer. They match the sizes that
+    // csrsv_solve_buffer_size reserves.
+    //
+    int64_t done_count{};
+    size_t  done_array_size_in_bytes{};
+    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(A->rows, batch_count, done_count));
+    RETURN_IF_ROCSPARSE_ERROR(
+        rocsparse::csrsm_aligned_bytes(done_count, sizeof(int32_t), done_array_size_in_bytes));
+    if(trans != rocsparse_operation_none)
+    {
+        int64_t transpose_count{};
+        size_t  transpose_bytes{};
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(A->batch_count, A->nnz, transpose_count));
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_bytes(
+            transpose_count, rocsparse::datatype_sizeof(A->data_type), transpose_bytes));
+    }
+
     // Buffer
     char* ptr = reinterpret_cast<char*>(temp_buffer);
 
     ptr += 256;
     // done array
-    int32_t*     done_array = reinterpret_cast<int32_t*>(ptr);
-    const size_t done_array_size_in_bytes
-        = ((sizeof(int32_t) * A->rows * batch_count - 1) / 256 + 1) * 256;
+    int32_t* done_array = reinterpret_cast<int32_t*>(ptr);
     ptr += done_array_size_in_bytes;
 
     // Initialize buffers
