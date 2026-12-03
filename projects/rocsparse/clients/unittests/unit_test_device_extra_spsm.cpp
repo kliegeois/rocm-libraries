@@ -737,7 +737,8 @@ static rocsparse_status spsm_transposed_single_rhs_stage(rocsparse_spsm_stage st
                                                          rocsparse_indextype  row_ptr_indextype,
                                                          rocsparse_indextype  col_ind_indextype,
                                                          size_t*              buffer_size,
-                                                         void*                temp_buffer)
+                                                         void*                temp_buffer,
+                                                         rocsparse_order      order)
 {
     rocsparse_handle handle = nullptr;
     rocsparse_status st     = rocsparse_create_handle(&handle);
@@ -766,12 +767,12 @@ static rocsparse_status spsm_transposed_single_rhs_stage(rocsparse_spsm_stage st
     if(st == rocsparse_status_success)
     {
         st = rocsparse_create_dnmat_descr(
-            &B, m, 1, m, p, rocsparse_datatype_f64_c, rocsparse_order_column);
+            &B, m, 1, m, p, rocsparse_datatype_f64_c, order);
     }
     if(st == rocsparse_status_success)
     {
         st = rocsparse_create_dnmat_descr(
-            &C, m, 1, m, p, rocsparse_datatype_f64_c, rocsparse_order_column);
+            &C, m, 1, m, p, rocsparse_datatype_f64_c, order);
     }
     if(st == rocsparse_status_success)
     {
@@ -808,7 +809,8 @@ static rocsparse_status
                                             rocsparse_indextype_i32,
                                             rocsparse_indextype_i32,
                                             buffer_size,
-                                            nullptr);
+                                            nullptr,
+                                            rocsparse_order_column);
 }
 
 // Transposed double complex A with nnz = 2^60 needs 16 * 2^60 = 2^64 bytes for its transposed
@@ -845,13 +847,15 @@ TEST(csrsm_size_pre_checkin, ComputeStageRejectsTransposedSingleRhsBeforeAnyWrit
                                                rocsparse_indextype_i32,
                                                rocsparse_indextype_i32,
                                                nullptr,
-                                               placeholder_temp),
+                                               placeholder_temp,
+                                               rocsparse_order_column),
               rocsparse_status_invalid_size);
 }
 
-// Mixed index types: 64-bit row pointers and 32-bit column indices with m = 2^61 - 1. m * 8 fits in
-// size_t, but (m + 1) * 8 does not. The preprocess (analysis) stage must reject the transposed row
-// pointer before it reads the placeholder row pointer or allocates anything.
+// Mixed index types: 64-bit row pointers and 32-bit column indices with m = 2^61 - 1. Row-major B and
+// C skip the copy of B, which column-major B would reject first. m * 8 fits in size_t, but (m + 1) * 8
+// does not. The preprocess (analysis) stage must reject the transposed row pointer before it reads the
+// placeholder row pointer or allocates anything.
 TEST(csrsm_size_pre_checkin, PreprocessStageRejectsMixedIndexTransposedRowPointerBeforeAnyWrite)
 {
     void* placeholder_temp = reinterpret_cast<void*>(0x10);
@@ -861,6 +865,7 @@ TEST(csrsm_size_pre_checkin, PreprocessStageRejectsMixedIndexTransposedRowPointe
                                                rocsparse_indextype_i64,
                                                rocsparse_indextype_i32,
                                                nullptr,
-                                               placeholder_temp),
+                                               placeholder_temp,
+                                               rocsparse_order_row),
               rocsparse_status_invalid_size);
 }

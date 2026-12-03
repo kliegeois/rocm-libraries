@@ -1540,12 +1540,6 @@ namespace rocsparse
             RETURN_IF_ROCSPARSE_ERROR(
                 convert_scalars(handle, sptrsm_descr, sptrsm_descr->get_scalar_alpha(), &alpha));
 
-            // Validate every size the compute stage forms before it writes Y or the
-            // temporary buffer, as the buffer-size query does.
-            size_t required_buffer_size{};
-            RETURN_IF_ROCSPARSE_ERROR(rocsparse::sptrsm_buffer_size(
-                handle, sptrsm_descr, A, X, rocsparse_sptrsm_stage_compute, &required_buffer_size));
-
             if(sptrsm_descr->get_solve_mode() != rocsparse_solve_mode_triangular)
             {
                 const rocsparse_diagonal_modifier modifier = sptrsm_descr->get_diagonal_modifier();
@@ -1625,6 +1619,13 @@ namespace rocsparse
                 }
                 }
             }
+
+            // Validate every size the triangular compute stage forms before it writes Y or
+            // the temporary buffer, as the buffer-size query does. The diagonal solve above
+            // forms no triangular workspace and returns before this point.
+            size_t required_buffer_size{};
+            RETURN_IF_ROCSPARSE_ERROR(rocsparse::sptrsm_buffer_size(
+                handle, sptrsm_descr, A, X, rocsparse_sptrsm_stage_compute, &required_buffer_size));
 
             switch(sptrsm_case)
             {
