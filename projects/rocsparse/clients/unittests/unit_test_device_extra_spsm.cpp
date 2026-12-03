@@ -727,11 +727,17 @@ TEST(csrsm_size_pre_checkin, ComputeStageRejectsRowMajorBeforeAnyWrite)
               rocsparse_status_invalid_size);
 }
 
-// Buffer size of rocsparse_spsm for a transposed double complex CSR matrix of m x m with nnz
-// stored entries and a right hand side with one column. With one column the csrsm path sizes its
-// transposed workspace with the csrsv helpers.
-static rocsparse_status
-    spsm_transposed_single_rhs_buffer_size(int64_t m, int64_t nnz, size_t* buffer_size)
+// Runs one stage of rocsparse_spsm for a transposed double complex CSR matrix of m x m with nnz
+// stored entries and a right hand side with one column. With one column the csrsm path sizes and
+// forms its transposed workspace with the csrsv helpers. The pointers are placeholders, so a stage
+// that wrote through them would fault instead of returning.
+static rocsparse_status spsm_transposed_single_rhs_stage(rocsparse_spsm_stage stage,
+                                                         int64_t              m,
+                                                         int64_t              nnz,
+                                                         rocsparse_indextype  row_ptr_indextype,
+                                                         rocsparse_indextype  col_ind_indextype,
+                                                         size_t*              buffer_size,
+                                                         void*                temp_buffer)
 {
     rocsparse_handle handle = nullptr;
     rocsparse_status st     = rocsparse_create_handle(&handle);
@@ -746,8 +752,6 @@ static rocsparse_status
     rocsparse_spmat_descr A = nullptr;
     rocsparse_dnmat_descr B = nullptr;
     rocsparse_dnmat_descr C = nullptr;
-    // 32-bit index types: the analysis workspaces (4 * nnz bytes each) stay representable, so the
-    // rejection comes from the transposed values, 16 * nnz bytes, formed by the solve.
     st = rocsparse_create_csr_descr(&A,
                                     m,
                                     m,
@@ -755,8 +759,8 @@ static rocsparse_status
                                     p,
                                     p,
                                     p,
-                                    rocsparse_indextype_i32,
-                                    rocsparse_indextype_i32,
+                                    row_ptr_indextype,
+                                    col_ind_indextype,
                                     rocsparse_index_base_zero,
                                     rocsparse_datatype_f64_c);
     if(st == rocsparse_status_success)
@@ -780,9 +784,9 @@ static rocsparse_status
                             C,
                             rocsparse_datatype_f64_c,
                             rocsparse_spsm_alg_default,
-                            rocsparse_spsm_stage_buffer_size,
+                            stage,
                             buffer_size,
-                            nullptr);
+                            temp_buffer);
     }
 
     rocsparse_destroy_dnmat_descr(C);
@@ -790,6 +794,21 @@ static rocsparse_status
     rocsparse_destroy_spmat_descr(A);
     rocsparse_destroy_handle(handle);
     return st;
+}
+
+// Buffer size of rocsparse_spsm for the transposed single right hand side path with 32-bit index
+// types. The analysis workspaces (4 * nnz bytes each) stay representable, so a rejection comes from
+// the transposed values, 16 * nnz bytes, which csrsv_solve_buffer_size reserves.
+static rocsparse_status
+    spsm_transposed_single_rhs_buffer_size(int64_t m, int64_t nnz, size_t* buffer_size)
+{
+    return spsm_transposed_single_rhs_stage(rocsparse_spsm_stage_buffer_size,
+                                            m,
+                                            nnz,
+                                            rocsparse_indextype_i32,
+                                            rocsparse_indextype_i32,
+                                            buffer_size,
+                                            nullptr);
 }
 
 // Transposed double complex A with nnz = 2^60 needs 16 * 2^60 = 2^64 bytes for its transposed
@@ -812,4 +831,36 @@ TEST(csrsm_size_pre_checkin, AcceptsTransposedWorkspaceOfSingleRhsWithoutOverflo
     EXPECT_EQ(spsm_transposed_single_rhs_buffer_size(
                   static_cast<int64_t>(1) << 10, static_cast<int64_t>(1) << 20, &buffer_size),
               rocsparse_status_success);
+}
+
+// The compute stage of the transposed single right hand side path reserves 16 * nnz bytes of
+// transposed values. With nnz = 2^60 that is 2^64 bytes, so the solve must reject it before it
+// writes through the placeholder pointers or the placeholder temporary buffer.
+TEST(csrsm_size_pre_checkin, ComputeStageRejectsTransposedSingleRhsBeforeAnyWrite)
+{
+    void* placeholder_temp = reinterpret_cast<void*>(0x10);
+    EXPECT_EQ(spsm_transposed_single_rhs_stage(rocsparse_spsm_stage_compute,
+                                               static_cast<int64_t>(1) << 30,
+                                               static_cast<int64_t>(1) << 60,
+                                               rocsparse_indextype_i32,
+                                               rocsparse_indextype_i32,
+                                               nullptr,
+                                               placeholder_temp),
+              rocsparse_status_invalid_size);
+}
+
+// Mixed index types: 64-bit row pointers and 32-bit column indices with m = 2^61 - 1. m * 8 fits in
+// size_t, but (m + 1) * 8 does not. The preprocess (analysis) stage must reject the transposed row
+// pointer before it reads the placeholder row pointer or allocates anything.
+TEST(csrsm_size_pre_checkin, PreprocessStageRejectsMixedIndexTransposedRowPointerBeforeAnyWrite)
+{
+    void* placeholder_temp = reinterpret_cast<void*>(0x10);
+    EXPECT_EQ(spsm_transposed_single_rhs_stage(rocsparse_spsm_stage_preprocess,
+                                               (static_cast<int64_t>(1) << 61) - 1,
+                                               1,
+                                               rocsparse_indextype_i64,
+                                               rocsparse_indextype_i32,
+                                               nullptr,
+                                               placeholder_temp),
+              rocsparse_status_invalid_size);
 }

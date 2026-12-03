@@ -157,10 +157,10 @@ rocsparse_status rocsparse_sptrsv_buffer_size(rocsparse_handle            handle
 *  \retval      rocsparse_status_invalid_handle the library context was not initialized.
 *  \retval      rocsparse_status_invalid_pointer \p sptrsv_descr, \p A, \p x, or \p y is invalid, or \p buffer is null and \p buffer_size_in_bytes is non-zero, or \p buffer is not null and \p buffer_size_in_bytes is zero.
 *  \retval      rocsparse_status_invalid_value \p sptrsv_stage is invalid.
+*  \retval     rocsparse_status_invalid_size a workspace size derived from the arguments is not representable.
 *
 *  \par Example
 *  \snippet example_rocsparse_sptrsv.cpp doc example
-*  \retval     rocsparse_status_invalid_size a workspace size derived from the arguments is not representable.
 */
 ROCSPARSE_EXPORT
 rocsparse_status rocsparse_sptrsv(rocsparse_handle            handle,
