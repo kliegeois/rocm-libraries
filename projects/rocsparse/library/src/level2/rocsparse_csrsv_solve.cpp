@@ -89,7 +89,7 @@ rocsparse_status rocsparse::csrsv_solve(rocsparse_handle            handle,
         int64_t transpose_count{};
         size_t  transpose_bytes{};
         RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_mul(A->batch_count, A->nnz, transpose_count));
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_bytes(
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_aligned_bytes(
             transpose_count, rocsparse::datatype_sizeof(A->data_type), transpose_bytes));
     }
 

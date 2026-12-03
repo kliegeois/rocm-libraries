@@ -160,6 +160,7 @@ rocsparse_status rocsparse_sptrsv_buffer_size(rocsparse_handle            handle
 *
 *  \par Example
 *  \snippet example_rocsparse_sptrsv.cpp doc example
+*  \retval     rocsparse_status_invalid_size a workspace size derived from the arguments is not representable.
 */
 ROCSPARSE_EXPORT
 rocsparse_status rocsparse_sptrsv(rocsparse_handle            handle,

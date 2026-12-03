@@ -153,7 +153,15 @@ static rocsparse_status rocsparse_trm_transpose(rocsparse_handle          handle
     }
     // LCOV_EXCL_STOP
 
-    const size_t csrt_row_ptr_size_in_bytes = sizeof_I * (m + 1);
+    // m + 1 entries of the transposed row pointer, formed with the checked helpers before the
+    // allocation below.
+    int64_t m_plus_one{};
+    if(!rocsparse::csrsm_checked_add(m, static_cast<int64_t>(1), m_plus_one))
+    {
+        RETURN_IF_ROCSPARSE_ERROR(rocsparse_status_invalid_size);
+    }
+    size_t csrt_row_ptr_size_in_bytes{};
+    RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_bytes(m_plus_one, sizeof_I, csrt_row_ptr_size_in_bytes));
     void**       ref_csrt_row_ptr           = info->get_ref_transposed_row_ptr();
 
     RETURN_IF_HIP_ERROR(
