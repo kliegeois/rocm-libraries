@@ -872,7 +872,8 @@ TEST(csrsm_size_pre_checkin, PreprocessStageRejectsMixedIndexTransposedRowPointe
 // entries and placeholder buffers. The compute stage calls csrsv_solve without a buffer-size preflight,
 // so the solve must reject its own unrepresentable sizes before it writes y or the temporary buffer.
 static rocsparse_status
-    spsv_transposed_compute_stage(int64_t m, int64_t nnz, rocsparse_indextype indextype)
+    spsv_transposed_compute_stage(int64_t m, int64_t nnz, rocsparse_indextype indextype,
+                                                      rocsparse_datatype  datatype)
 {
     rocsparse_handle handle = nullptr;
     rocsparse_status status = rocsparse_create_handle(&handle);
@@ -882,7 +883,11 @@ static rocsparse_status
     }
 
     void*                    p     = reinterpret_cast<void*>(0x10);
-    rocsparse_double_complex alpha = {1.0, 0.0};
+    float                    alpha_f = 1.0f;
+    rocsparse_double_complex alpha_z = {1.0, 0.0};
+    const void*              alpha   = (datatype == rocsparse_datatype_f32_r)
+                                           ? static_cast<const void*>(&alpha_f)
+                                           : static_cast<const void*>(&alpha_z);
 
     rocsparse_spmat_descr A = nullptr;
     rocsparse_dnvec_descr x = nullptr;
@@ -898,24 +903,24 @@ static rocsparse_status
                                         indextype,
                                         indextype,
                                         rocsparse_index_base_zero,
-                                        rocsparse_datatype_f64_c);
+                                        datatype);
     if(status == rocsparse_status_success)
     {
-        status = rocsparse_create_dnvec_descr(&x, m, p, rocsparse_datatype_f64_c);
+        status = rocsparse_create_dnvec_descr(&x, m, p, datatype);
     }
     if(status == rocsparse_status_success)
     {
-        status = rocsparse_create_dnvec_descr(&y, m, p, rocsparse_datatype_f64_c);
+        status = rocsparse_create_dnvec_descr(&y, m, p, datatype);
     }
     if(status == rocsparse_status_success)
     {
         status = rocsparse_spsv(handle,
                                 rocsparse_operation_transpose,
-                                &alpha,
+                                alpha,
                                 A,
                                 x,
                                 y,
-                                rocsparse_datatype_f64_c,
+                                datatype,
                                 rocsparse_spsv_alg_default,
                                 rocsparse_spsv_stage_compute,
                                 nullptr,
@@ -935,7 +940,8 @@ TEST(csrsm_size_pre_checkin, SpsvComputeRejectsTransposedValuesBeforeAnyWrite)
 {
     EXPECT_EQ(spsv_transposed_compute_stage(static_cast<int64_t>(1) << 30,
                                             static_cast<int64_t>(1) << 60,
-                                            rocsparse_indextype_i32),
+                                            rocsparse_indextype_i32,
+                                            rocsparse_datatype_f64_c),
               rocsparse_status_invalid_size);
 }
 
@@ -944,6 +950,19 @@ TEST(csrsm_size_pre_checkin, SpsvComputeRejectsTransposedValuesBeforeAnyWrite)
 TEST(csrsm_size_pre_checkin, SpsvComputeRejectsDoneArrayBeforeAnyWrite)
 {
     EXPECT_EQ(
-        spsv_transposed_compute_stage(static_cast<int64_t>(1) << 62, 0, rocsparse_indextype_i64),
+        spsv_transposed_compute_stage(static_cast<int64_t>(1) << 62, 0, rocsparse_indextype_i64, rocsparse_datatype_f64_c),
         rocsparse_status_invalid_size);
+}
+
+// The solve reserves 256 + done array + transposed values in one workspace. Each term below fits on
+// its own, but their sum does not: with f32 values and nnz = 2^62 - 1024 the transposed values take
+// 2^64 - 4096 bytes and the done array 2^33 bytes. The compute stage must reject the whole sum before
+// it memsets the done array, as the buffer-size query does.
+TEST(csrsm_size_pre_checkin, SpsvComputeRejectsWorkspaceSumBeforeAnyWrite)
+{
+    EXPECT_EQ(spsv_transposed_compute_stage(static_cast<int64_t>(1) << 31,
+                                            (static_cast<int64_t>(1) << 62) - 1024,
+                                            rocsparse_indextype_i64,
+                                            rocsparse_datatype_f32_r),
+              rocsparse_status_invalid_size);
 }
