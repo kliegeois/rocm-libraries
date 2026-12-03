@@ -727,33 +727,35 @@ TEST(csrsm_size_pre_checkin, ComputeStageRejectsRowMajorBeforeAnyWrite)
               rocsparse_status_invalid_size);
 }
 
-// With one right hand side the csrsm path sizes its transposed workspace with the csrsv
-// helpers. Transposed double complex A with nnz = 2^60 needs 16 * 2^60 = 2^64 bytes for the
-// transposed values, which does not fit in size_t, so the buffer-size stage must reject it.
-TEST(csrsm_size_pre_checkin, RejectsOverflowingTransposedWorkspaceOfSingleRhs)
+// Buffer size of rocsparse_spsm for a transposed double complex CSR matrix of m x m with nnz
+// stored entries and a right hand side with one column. With one column the csrsm path sizes its
+// transposed workspace with the csrsv helpers.
+static rocsparse_status spsm_transposed_single_rhs_buffer_size(int64_t m, int64_t nnz, size_t* buffer_size)
 {
     rocsparse_handle handle = nullptr;
-    ASSERT_EQ(rocsparse_create_handle(&handle), rocsparse_status_success);
+    rocsparse_status st     = rocsparse_create_handle(&handle);
+    if(st != rocsparse_status_success)
+    {
+        return st;
+    }
 
-    void*                    p   = reinterpret_cast<void*>(0x10);
-    const int64_t            m   = 1;
-    const int64_t            nnz = static_cast<int64_t>(1) << 60;
-    rocsparse_double_complex alpha(1.0, 0.0);
+    void*                    p     = reinterpret_cast<void*>(0x10);
+    rocsparse_double_complex alpha = {1.0, 0.0};
 
-    rocsparse_spmat_descr A  = nullptr;
-    rocsparse_dnmat_descr B  = nullptr;
-    rocsparse_dnmat_descr C  = nullptr;
-    rocsparse_status      st = rocsparse_create_csr_descr(&A,
-                                                     m,
-                                                     m,
-                                                     nnz,
-                                                     p,
-                                                     p,
-                                                     p,
-                                                     rocsparse_indextype_i64,
-                                                     rocsparse_indextype_i64,
-                                                     rocsparse_index_base_zero,
-                                                     rocsparse_datatype_f64_c);
+    rocsparse_spmat_descr A = nullptr;
+    rocsparse_dnmat_descr B = nullptr;
+    rocsparse_dnmat_descr C = nullptr;
+    st = rocsparse_create_csr_descr(&A,
+                                    m,
+                                    m,
+                                    nnz,
+                                    p,
+                                    p,
+                                    p,
+                                    rocsparse_indextype_i64,
+                                    rocsparse_indextype_i64,
+                                    rocsparse_index_base_zero,
+                                    rocsparse_datatype_f64_c);
     if(st == rocsparse_status_success)
     {
         st = rocsparse_create_dnmat_descr(
@@ -764,25 +766,46 @@ TEST(csrsm_size_pre_checkin, RejectsOverflowingTransposedWorkspaceOfSingleRhs)
         st = rocsparse_create_dnmat_descr(
             &C, m, 1, m, p, rocsparse_datatype_f64_c, rocsparse_order_column);
     }
-    ASSERT_EQ(st, rocsparse_status_success);
-
-    size_t buffer_size = 0;
-    EXPECT_EQ(rocsparse_spsm(handle,
-                             rocsparse_operation_transpose,
-                             rocsparse_operation_none,
-                             &alpha,
-                             A,
-                             B,
-                             C,
-                             rocsparse_datatype_f64_c,
-                             rocsparse_spsm_alg_default,
-                             rocsparse_spsm_stage_buffer_size,
-                             &buffer_size,
-                             nullptr),
-              rocsparse_status_invalid_size);
+    if(st == rocsparse_status_success)
+    {
+        st = rocsparse_spsm(handle,
+                            rocsparse_operation_transpose,
+                            rocsparse_operation_none,
+                            &alpha,
+                            A,
+                            B,
+                            C,
+                            rocsparse_datatype_f64_c,
+                            rocsparse_spsm_alg_default,
+                            rocsparse_spsm_stage_buffer_size,
+                            buffer_size,
+                            nullptr);
+    }
 
     rocsparse_destroy_dnmat_descr(C);
     rocsparse_destroy_dnmat_descr(B);
     rocsparse_destroy_spmat_descr(A);
     rocsparse_destroy_handle(handle);
+    return st;
+}
+
+// Transposed double complex A with nnz = 2^60 needs 16 * 2^60 = 2^64 bytes for its transposed
+// values, which does not fit in size_t. The buffer-size stage must reject it. A 2^30 x 2^30
+// matrix is the smallest square shape that can hold 2^60 stored entries.
+TEST(csrsm_size_pre_checkin, RejectsOverflowingTransposedWorkspaceOfSingleRhs)
+{
+    size_t buffer_size = 0;
+    EXPECT_EQ(spsm_transposed_single_rhs_buffer_size(
+                  static_cast<int64_t>(1) << 30, static_cast<int64_t>(1) << 60, &buffer_size),
+              rocsparse_status_invalid_size);
+}
+
+// Control for the test above: the same transposed path with a small nnz must succeed, so the
+// rejection comes from the overflowing workspace and not from the descriptor or the call.
+TEST(csrsm_size_pre_checkin, AcceptsTransposedWorkspaceOfSingleRhsWithoutOverflow)
+{
+    size_t buffer_size = 0;
+    EXPECT_EQ(spsm_transposed_single_rhs_buffer_size(
+                  static_cast<int64_t>(1) << 10, static_cast<int64_t>(1) << 20, &buffer_size),
+              rocsparse_status_success);
 }
