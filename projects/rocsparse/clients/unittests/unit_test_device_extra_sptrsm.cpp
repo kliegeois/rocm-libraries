@@ -925,7 +925,7 @@ TEST(csrsm_size_pre_checkin_sptrsm, ComputeStageRejectsOverflowingBatchedCopyOfY
     rocsparse_handle handle = nullptr;
     ASSERT_EQ(rocsparse_create_handle(&handle), rocsparse_status_success);
     {
-        Rng                           rng(7);
+        Rng                            rng(7);
         SptrsmProblem<double, int32_t> pr(c);
         setup<double, int32_t>(pr, handle, c, rng);
         ASSERT_FALSE(::testing::Test::HasFatalFailure());
@@ -934,12 +934,12 @@ TEST(csrsm_size_pre_checkin_sptrsm, ComputeStageRejectsOverflowingBatchedCopyOfY
         ASSERT_EQ((run_stage<double, int32_t>(handle, pr, rocsparse_sptrsm_stage_analysis, buf_a)),
                   rocsparse_status_success);
 
-        void*                ptr  = reinterpret_cast<void*>(0x10);
-        const int64_t        m    = 1;
-        const int64_t        nrhs = static_cast<int64_t>(1) << 40;
-        const int64_t        batch = static_cast<int64_t>(1) << 21;
-        rocsparse_dnmat_descr X   = nullptr;
-        rocsparse_dnmat_descr Y   = nullptr;
+        void*                 ptr   = reinterpret_cast<void*>(0x10);
+        const int64_t         m     = 1;
+        const int64_t         nrhs  = static_cast<int64_t>(1) << 40;
+        const int64_t         batch = static_cast<int64_t>(1) << 21;
+        rocsparse_dnmat_descr X     = nullptr;
+        rocsparse_dnmat_descr Y     = nullptr;
         ASSERT_EQ(rocsparse_create_dnmat_descr(
                       &X, m, nrhs, nrhs, ptr, rocsparse_datatype_f64_r, rocsparse_order_row),
                   rocsparse_status_success);

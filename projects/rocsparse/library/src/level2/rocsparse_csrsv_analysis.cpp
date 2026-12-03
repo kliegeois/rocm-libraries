@@ -182,9 +182,9 @@ static rocsparse_status rocsparse_trm_transpose(rocsparse_handle          handle
     RETURN_IF_HIP_ERROR(rocsparse_hipMemcpyAsync(
         tmp_work1, csr_col_ind, csrt_col_ind_size_in_bytes, hipMemcpyDeviceToDevice, stream));
 
-    void**       ref_csrt_perm           = info->get_ref_transposed_perm();
+    void** ref_csrt_perm = info->get_ref_transposed_perm();
 
-    void**       ref_csrt_col_ind           = info->get_ref_transposed_col_ind();
+    void** ref_csrt_col_ind = info->get_ref_transposed_col_ind();
 
     RETURN_IF_HIP_ERROR(rocsparse_hipMallocAsync(ref_csrt_perm, csrt_perm_size_in_bytes, stream));
     RETURN_IF_HIP_ERROR(

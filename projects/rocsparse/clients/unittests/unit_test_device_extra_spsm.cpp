@@ -730,7 +730,8 @@ TEST(csrsm_size_pre_checkin, ComputeStageRejectsRowMajorBeforeAnyWrite)
 // Buffer size of rocsparse_spsm for a transposed double complex CSR matrix of m x m with nnz
 // stored entries and a right hand side with one column. With one column the csrsm path sizes its
 // transposed workspace with the csrsv helpers.
-static rocsparse_status spsm_transposed_single_rhs_buffer_size(int64_t m, int64_t nnz, size_t* buffer_size)
+static rocsparse_status
+    spsm_transposed_single_rhs_buffer_size(int64_t m, int64_t nnz, size_t* buffer_size)
 {
     rocsparse_handle handle = nullptr;
     rocsparse_status st     = rocsparse_create_handle(&handle);

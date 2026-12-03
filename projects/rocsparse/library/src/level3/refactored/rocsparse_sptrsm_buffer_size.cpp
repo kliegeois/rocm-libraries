@@ -138,11 +138,12 @@ namespace rocsparse
         // and order, as in the legacy path. With row-major Y the copy writes the caller's Y,
         // so it is checked even though only column-major Y adds it to the workspace.
         size_t Z_data_size_in_nbytes{};
-        RETURN_IF_ROCSPARSE_ERROR(rocsparse::csrsm_dense_bytes(Z->rows,
-                                                               Z->cols,
-                                                               Z->batch_count,
-                                                               rocsparse::datatype_sizeof(Z->data_type),
-                                                               Z_data_size_in_nbytes));
+        RETURN_IF_ROCSPARSE_ERROR(
+            rocsparse::csrsm_dense_bytes(Z->rows,
+                                         Z->cols,
+                                         Z->batch_count,
+                                         rocsparse::datatype_sizeof(Z->data_type),
+                                         Z_data_size_in_nbytes));
 
         switch(A_format)
         {
