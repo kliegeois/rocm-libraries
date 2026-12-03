@@ -871,8 +871,9 @@ TEST(csrsm_size_pre_checkin, PreprocessStageRejectsMixedIndexTransposedRowPointe
 // Compute stage of rocsparse_spsv for a transposed double complex CSR matrix of m x m with nnz stored
 // entries and placeholder buffers. The compute stage calls csrsv_solve without a buffer-size preflight,
 // so the solve must reject its own unrepresentable sizes before it writes y or the temporary buffer.
-static rocsparse_status
-    spsv_transposed_compute_stage(int64_t m, int64_t nnz, rocsparse_indextype indextype,
+static rocsparse_status spsv_transposed_compute_stage(int64_t             m,
+                                                      int64_t             nnz,
+                                                      rocsparse_indextype indextype,
                                                       rocsparse_datatype  datatype)
 {
     rocsparse_handle handle = nullptr;
@@ -882,28 +883,18 @@ static rocsparse_status
         return status;
     }
 
-    void*                    p     = reinterpret_cast<void*>(0x10);
+    void*                    p       = reinterpret_cast<void*>(0x10);
     float                    alpha_f = 1.0f;
     rocsparse_double_complex alpha_z = {1.0, 0.0};
-    const void*              alpha   = (datatype == rocsparse_datatype_f32_r)
-                                           ? static_cast<const void*>(&alpha_f)
-                                           : static_cast<const void*>(&alpha_z);
+    const void* alpha = (datatype == rocsparse_datatype_f32_r) ? static_cast<const void*>(&alpha_f)
+                                                               : static_cast<const void*>(&alpha_z);
 
     rocsparse_spmat_descr A = nullptr;
     rocsparse_dnvec_descr x = nullptr;
     rocsparse_dnvec_descr y = nullptr;
 
-    status = rocsparse_create_csr_descr(&A,
-                                        m,
-                                        m,
-                                        nnz,
-                                        p,
-                                        p,
-                                        p,
-                                        indextype,
-                                        indextype,
-                                        rocsparse_index_base_zero,
-                                        datatype);
+    status = rocsparse_create_csr_descr(
+        &A, m, m, nnz, p, p, p, indextype, indextype, rocsparse_index_base_zero, datatype);
     if(status == rocsparse_status_success)
     {
         status = rocsparse_create_dnvec_descr(&x, m, p, datatype);
@@ -950,7 +941,8 @@ TEST(csrsm_size_pre_checkin, SpsvComputeRejectsTransposedValuesBeforeAnyWrite)
 TEST(csrsm_size_pre_checkin, SpsvComputeRejectsDoneArrayBeforeAnyWrite)
 {
     EXPECT_EQ(
-        spsv_transposed_compute_stage(static_cast<int64_t>(1) << 62, 0, rocsparse_indextype_i64, rocsparse_datatype_f64_c),
+        spsv_transposed_compute_stage(
+            static_cast<int64_t>(1) << 62, 0, rocsparse_indextype_i64, rocsparse_datatype_f64_c),
         rocsparse_status_invalid_size);
 }
 
