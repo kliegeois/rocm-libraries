@@ -871,9 +871,8 @@ TEST(csrsm_size_pre_checkin, PreprocessStageRejectsMixedIndexTransposedRowPointe
 // Compute stage of rocsparse_spsv for a transposed double complex CSR matrix of m x m with nnz stored
 // entries and placeholder buffers. The compute stage calls csrsv_solve without a buffer-size preflight,
 // so the solve must reject its own unrepresentable sizes before it writes y or the temporary buffer.
-static rocsparse_status spsv_transposed_compute_stage(int64_t             m,
-                                                      int64_t             nnz,
-                                                      rocsparse_indextype indextype)
+static rocsparse_status
+    spsv_transposed_compute_stage(int64_t m, int64_t nnz, rocsparse_indextype indextype)
 {
     rocsparse_handle handle = nullptr;
     rocsparse_status status = rocsparse_create_handle(&handle);
@@ -934,8 +933,9 @@ static rocsparse_status spsv_transposed_compute_stage(int64_t             m,
 // is 2^64 bytes, so csrsv_solve must reject the compute stage before it writes y or the temporary buffer.
 TEST(csrsm_size_pre_checkin, SpsvComputeRejectsTransposedValuesBeforeAnyWrite)
 {
-    EXPECT_EQ(spsv_transposed_compute_stage(
-                  static_cast<int64_t>(1) << 30, static_cast<int64_t>(1) << 60, rocsparse_indextype_i32),
+    EXPECT_EQ(spsv_transposed_compute_stage(static_cast<int64_t>(1) << 30,
+                                            static_cast<int64_t>(1) << 60,
+                                            rocsparse_indextype_i32),
               rocsparse_status_invalid_size);
 }
 
@@ -943,7 +943,7 @@ TEST(csrsm_size_pre_checkin, SpsvComputeRejectsTransposedValuesBeforeAnyWrite)
 // only the done array term overflows.
 TEST(csrsm_size_pre_checkin, SpsvComputeRejectsDoneArrayBeforeAnyWrite)
 {
-    EXPECT_EQ(spsv_transposed_compute_stage(
-                  static_cast<int64_t>(1) << 62, 0, rocsparse_indextype_i64),
-              rocsparse_status_invalid_size);
+    EXPECT_EQ(
+        spsv_transposed_compute_stage(static_cast<int64_t>(1) << 62, 0, rocsparse_indextype_i64),
+        rocsparse_status_invalid_size);
 }
